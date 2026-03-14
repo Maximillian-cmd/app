@@ -37,11 +37,10 @@ async def info():
 
 @router.get("/info/currency")
 async def currency_rate(
-    currency: Optional[str] = Query(None),
-    date: Optional[str] = Query(None),
+    currency: Optional[str] = Query(None, description="Код валюты (ISO 4217), например USD"),
+    date: Optional[str] = Query(None, description="Дата в формате YYYY-MM-DD"),
     repo: CbrCurrencyRepository = Depends(get_repo)
 ):
-
     # Определение целевой даты
     if date is None:
         target_date = datetime.now().date()
@@ -70,5 +69,6 @@ async def currency_rate(
 
     return {
         "service": settings.SERVICE_NAME,
+        "date": target_date.isoformat(),
         "data": data
     }
