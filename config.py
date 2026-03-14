@@ -6,4 +6,11 @@ class Settings(BaseSettings):
     AUTHOR: str = "a.golikov1"
     SERVICE_NAME: str = "currency"
 
+    CBR_DAILY_URL: str = "http://www.cbr.ru/scripts/XML_daily.asp"
+    CBR_ENCODING: str = "cp1251"
+
+    REDIS_URL: str | None = None
+    REDIS_CACHE_TTL: int = 3600
+
+
 settings = Settings()
