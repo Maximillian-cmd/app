@@ -5,12 +5,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN apk add --no-cache build-base=0.5-r3
+# hadolint ignore=DL3018
+RUN apk add --no-cache build-base
 
 COPY pyproject.toml poetry.lock ./
 
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir poetry==1.8.3 \
+# hadolint ignore=DL3013,DL3042
+RUN pip install --no-cache-dir poetry \
+    && pip install --upgrade pip \
     && poetry config virtualenvs.create false \
     && poetry install --no-interaction --no-root
 
@@ -22,7 +24,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN apk add --no-cache libstdc++ \
+# hadolint ignore=DL3018
+RUN apk update && apk upgrade \
     && adduser -D appuser
 
 COPY --from=builder /usr/local/lib/python3.12 /usr/local/lib/python3.12

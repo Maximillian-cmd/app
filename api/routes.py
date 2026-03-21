@@ -79,7 +79,7 @@ async def currency_rate(
             detail="Внешний сервис курсов валют временно недоступен",
         )
 
-    data: Dict[str, float] = {rate.code: rate.unit_rate for rate in rates}
+    data: Dict[str, float] = {rate.code: rate.value for rate in rates}
 
     return {
         "service": settings.SERVICE_NAME,
