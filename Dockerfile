@@ -5,12 +5,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN apk add --no-cache build-base
+RUN apk add --no-cache build-base=0.5-r3
 
 COPY pyproject.toml poetry.lock ./
 
-RUN pip install --no-cache-dir poetry \
-    && pip install --upgrade pip \
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir poetry==1.8.3 \
     && poetry config virtualenvs.create false \
     && poetry install --no-interaction --no-root
 
@@ -22,7 +22,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN apk update && apk upgrade \
+RUN apk add --no-cache libstdc++ \
     && adduser -D appuser
 
 COPY --from=builder /usr/local/lib/python3.12 /usr/local/lib/python3.12
