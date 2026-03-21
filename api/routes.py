@@ -1,12 +1,13 @@
-from fastapi import APIRouter, Query, HTTPException, Depends, Request
 from datetime import datetime
-from typing import Optional, Dict
+from typing import Dict, Optional
+
 import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from application.use_cases import GetCurrencyRates
+from config import settings
 from infrastructure.cbr_client import CbrCurrencyRepository
 from infrastructure.redis_cache import RedisCache
-from config import settings
 
 router = APIRouter()
 
@@ -21,7 +22,7 @@ async def get_http_client(request: Request) -> httpx.AsyncClient:
 
 async def get_repo(
     http_client: httpx.AsyncClient = Depends(get_http_client),
-    cache: RedisCache = Depends(get_cache)
+    cache: RedisCache = Depends(get_cache),
 ) -> CbrCurrencyRepository:
     return CbrCurrencyRepository(http_client, cache)
 
@@ -31,7 +32,21 @@ async def info():
     return {
         "version": settings.VERSION,
         "service": settings.SERVICE_NAME,
-        "author": settings.AUTHOR
+        "author": settings.AUTHOR,
+    }
+
+
+@router.get("/health")
+async def health(cache: RedisCache = Depends(get_cache)):
+    return {
+        "status": "ok",
+        "service": settings.SERVICE_NAME,
+        "version": settings.VERSION,
+        "cache": {
+            "configured": settings.REDIS_URL is not None,
+            "enabled": cache.is_enabled,
+            "connected": cache.is_connected,
+        },
     }
 
 
@@ -39,10 +54,8 @@ async def info():
 async def currency_rate(
     currency: Optional[str] = Query(None),
     date: Optional[str] = Query(None),
-    repo: CbrCurrencyRepository = Depends(get_repo)
+    repo: CbrCurrencyRepository = Depends(get_repo),
 ):
-
-    # Определение целевой даты
     if date is None:
         target_date = datetime.now().date()
     else:
@@ -51,7 +64,7 @@ async def currency_rate(
         except ValueError:
             raise HTTPException(
                 status_code=400,
-                detail="Неверный формат даты. Используйте YYYY-MM-DD"
+                detail="Неверный формат даты. Используйте YYYY-MM-DD",
             )
 
     use_case = GetCurrencyRates(repo)
@@ -63,13 +76,12 @@ async def currency_rate(
     except httpx.HTTPError:
         raise HTTPException(
             status_code=503,
-            detail="Внешний сервис курсов валют временно недоступен"
+            detail="Внешний сервис курсов валют временно недоступен",
         )
 
-    data: Dict[str, float] = {rate.code: rate.value for rate in rates}
+    data: Dict[str, float] = {rate.code: rate.unit_rate for rate in rates}
 
     return {
         "service": settings.SERVICE_NAME,
-        "date": target_date.isoformat(),
-        "data": data
+        "data": data,
     }
