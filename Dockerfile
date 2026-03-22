@@ -5,11 +5,11 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-RUN apk add --no-cache build-base
+RUN apk add --no-cache build-base=0.5-r3
 
 COPY pyproject.toml poetry.lock ./
 
-RUN pip install --no-cache-dir poetry \
+RUN pip install --no-cache-dir poetry==2.3.2 \
     && poetry config virtualenvs.create false \
     && poetry install --no-interaction --no-root
 
@@ -22,9 +22,7 @@ WORKDIR /app
 
 RUN adduser -D appuser
 
-COPY --from=builder /usr/local/lib/python3.12 /usr/local/lib/python3.12
-COPY --from=builder /usr/local/bin /usr/local/bin
-
+COPY --from=builder /usr/local /usr/local
 COPY --chown=appuser:appuser . .
 
 USER appuser
