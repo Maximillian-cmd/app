@@ -1,39 +1,31 @@
-FROM python:3.12-alpine AS builder
+FROM python:3.12-alpine@sha256:7747d47f92cfca63a6e2b50275e23dba8407c30d8ae929a88ddd49a5d3f2d331 AS builder
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# hadolint ignore=DL3018
 RUN apk add --no-cache build-base
 
 COPY pyproject.toml poetry.lock ./
 
-# hadolint ignore=DL3013,DL3042
 RUN pip install --no-cache-dir poetry \
-    && pip install --upgrade pip \
     && poetry config virtualenvs.create false \
     && poetry install --no-interaction --no-root
 
+FROM python:3.12-alpine@sha256:7747d47f92cfca63a6e2b50275e23dba8407c30d8ae929a88ddd49a5d3f2d331
 
-FROM python:3.12-alpine
-
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# hadolint ignore=DL3018
-RUN apk update && apk upgrade \
-    && adduser -D appuser
+RUN adduser -D appuser
 
 COPY --from=builder /usr/local/lib/python3.12 /usr/local/lib/python3.12
 COPY --from=builder /usr/local/bin /usr/local/bin
 
-COPY . .
-
-RUN chown -R appuser:appuser /app
+COPY --chown=appuser:appuser . .
 
 USER appuser
 
