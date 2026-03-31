@@ -12,5 +12,10 @@ class Settings(BaseSettings):
     REDIS_URL: str | None = None
     REDIS_CACHE_TTL: int = 3600
 
+    HTTP_CONNECT_TIMEOUT: float = 5.0
+    HTTP_READ_TIMEOUT: float = 10.0
+    HTTP_WRITE_TIMEOUT: float = 10.0
+    HTTP_POOL_TIMEOUT: float = 5.0
+
 
 settings = Settings()
