@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Dict, Optional
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -52,8 +51,8 @@ async def health(cache: RedisCache = Depends(get_cache)):
 
 @router.get("/info/currency")
 async def currency_rate(
-    currency: Optional[str] = Query(None),
-    date: Optional[str] = Query(None),
+    currency: str | None = Query(None),
+    date: str | None = Query(None),
     repo: CbrCurrencyRepository = Depends(get_repo),
 ):
     if date is None:
@@ -61,25 +60,25 @@ async def currency_rate(
     else:
         try:
             target_date = datetime.strptime(date, "%Y-%m-%d").date()
-        except ValueError:
+        except ValueError as err:
             raise HTTPException(
                 status_code=400,
                 detail="Неверный формат даты. Используйте YYYY-MM-DD",
-            )
+            ) from err
 
     use_case = GetCurrencyRates(repo)
 
     try:
         rates = await use_case.execute(target_date, currency)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except httpx.HTTPError:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except httpx.HTTPError as err:
         raise HTTPException(
             status_code=503,
             detail="Внешний сервис курсов валют временно недоступен",
-        )
+        ) from err
 
-    data: Dict[str, float] = {rate.code: rate.value for rate in rates}
+    data: dict[str, float] = {rate.code: rate.value for rate in rates}
 
     return {
         "service": settings.SERVICE_NAME,
