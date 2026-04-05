@@ -30,3 +30,13 @@ before_script:
   - export PATH="$HOME/.local/bin:$PATH"
   - poetry --version
   - poetry install --with dev --no-ansi
+
+ruff:
+  stage: lint
+  script:
+    - poetry run ruff check .
+
+hadolint:
+  stage: lint
+  script:
+    - poetry run hadolint Dockerfile
