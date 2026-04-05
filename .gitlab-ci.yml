@@ -54,6 +54,7 @@ docker-build:
     - ci
   services:
     - name: docker:27-dind
+  before_script: []
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
