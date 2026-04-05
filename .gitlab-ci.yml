@@ -40,3 +40,8 @@ hadolint:
   stage: lint
   script:
     - poetry run hadolint Dockerfile
+
+pytest:
+  stage: test
+  script:
+    - poetry run pytest
