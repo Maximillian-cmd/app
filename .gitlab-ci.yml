@@ -9,3 +9,24 @@ default:
   tags:
     - docker
     - ci
+
+variables:
+  POETRY_VIRTUALENVS_IN_PROJECT: "true"
+  POETRY_NO_INTERACTION: "1"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  POETRY_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pypoetry"
+  PYTHONPATH: "$CI_PROJECT_DIR"
+
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - .venv/
+    - .cache/pip/
+    - .cache/pypoetry/
+
+before_script:
+  - apk add --no-cache curl bash build-base libffi-dev
+  - curl -sSL https://install.python-poetry.org | python3 -
+  - export PATH="$HOME/.local/bin:$PATH"
+  - poetry --version
+  - poetry install --with dev --no-ansi
