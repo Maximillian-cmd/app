@@ -74,8 +74,6 @@ deploy:
     - docker-compose up -d --build
     - sleep 15
     - curl --fail --silent http://127.0.0.1:8000/health
-    - echo
-    - docker-compose ps
     - echo "Деплой успешен."
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
