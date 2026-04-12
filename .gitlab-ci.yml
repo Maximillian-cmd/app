@@ -29,6 +29,7 @@ stages:
   - build
   - publish
   - deploy
+  - security
 
 ruff:
   extends: .python-poetry-job
@@ -120,6 +121,38 @@ push-image:
         docker tag "$IMAGE_REPO:$CI_COMMIT_SHA" "$IMAGE_REPO:$CI_COMMIT_TAG"
         docker push "$IMAGE_REPO:$CI_COMMIT_TAG"
       fi
+  rules:
+    - if: '$DEPLOY_ONLY == "true"'
+      when: never
+    - if: '$CI_COMMIT_TAG =~ /^v.*/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
+
+trivy-image:
+  image: get.trivy.dev/image/trivy:0.68.2
+  stage: security
+  tags:
+    - ci
+    - docker
+  variables:
+    TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.trivycache"
+    TRIVY_NO_PROGRESS: "true"
+  cache:
+    key: trivy-cache
+    paths:
+      - .trivycache/
+  needs:
+    - job: build-image
+      artifacts: true
+  before_script: []
+  script:
+    - trivy image --input image.tar --severity HIGH,CRITICAL --exit-code 0 --format json --output trivy-report.json
+    - trivy image --input image.tar --format cyclonedx --output trivy-sbom.cdx.json
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - trivy-report.json
+      - trivy-sbom.cdx.json
   rules:
     - if: '$DEPLOY_ONLY == "true"'
       when: never
