@@ -1,0 +1,42 @@
+.python-poetry-job:
+  image: python:3.12-alpine@sha256:7747d47f92cfca63a6e2b50275e23dba8407c30d8ae929a88ddd49a5d3f2d331
+  tags:
+    - ci
+    - docker
+  variables:
+    POETRY_VIRTUALENVS_IN_PROJECT: "true"
+    POETRY_NO_INTERACTION: "1"
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+    POETRY_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pypoetry"
+    PYTHONPATH: "$CI_PROJECT_DIR"
+  cache:
+    key: "$CI_COMMIT_REF_SLUG"
+    paths:
+      - .venv/
+      - .cache/pip/
+      - .cache/pypoetry/
+  before_script:
+    - apk add --no-cache curl bash build-base libffi-dev
+    - curl -sSL https://install.python-poetry.org | python3 -
+    - export PATH="$HOME/.local/bin:$PATH"
+    - poetry --version
+    - poetry install --with dev --no-ansi
+
+.docker-dind-job:
+  image: docker:27-cli
+  tags:
+    - ci
+    - docker
+  services:
+    - name: docker:27-dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  before_script: []
+
+.curl-job:
+  image: curlimages/curl:8.7.1
+  tags:
+    - ci
+    - docker
+  before_script: []
