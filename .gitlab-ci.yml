@@ -126,3 +126,15 @@ deploy-staging:
     name: staging
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
+
+smoke-staging:
+  extends: .curl-job
+  stage: smoke
+  needs:
+    - deploy-staging
+  script:
+    - curl --fail --silent "$STAGING_URL/info"
+  environment:
+    name: staging
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
