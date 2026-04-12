@@ -1,3 +1,6 @@
+include:
+  - local: '.gitlab/ci/usual-jobs.yml'
+
 stages:
   - deploy
   - smoke
