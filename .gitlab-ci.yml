@@ -78,6 +78,7 @@ build-image:
     - sast-bandit
   script:
     - docker version
+    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
     - docker build -t "$IMAGE_REPO:$CI_COMMIT_SHA" .
     - docker save "$IMAGE_REPO:$CI_COMMIT_SHA" -o image.tar
   artifacts:
