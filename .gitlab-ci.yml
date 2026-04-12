@@ -78,7 +78,7 @@ build-image:
     - sast-bandit
   script:
     - docker version
-    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+    - docker login -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
     - docker build -t "$IMAGE_REPO:$CI_COMMIT_SHA" .
     - docker save "$IMAGE_REPO:$CI_COMMIT_SHA" -o image.tar
   artifacts:
@@ -98,7 +98,7 @@ push-image:
     - job: build-image
       artifacts: true
   script:
-    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+    - docker login -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
     - docker load -i image.tar
     - docker push "$IMAGE_REPO:$CI_COMMIT_SHA"
     - |
@@ -119,7 +119,7 @@ deploy-staging:
     - push-image
   before_script: []
   script:
-    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+    - docker login -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
     - docker pull "$IMAGE_REPO:$CI_COMMIT_SHA"
     - docker rm -f "$APP_CONTAINER_NAME" || true
     - docker run -d --name "$APP_CONTAINER_NAME" --restart unless-stopped -p "$APP_PORT:$APP_PORT" "$IMAGE_REPO:$CI_COMMIT_SHA"
@@ -149,7 +149,7 @@ deploy-production:
     - push-image
   before_script: []
   script:
-    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+    - docker login -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
     - docker pull "$IMAGE_REPO:$CI_COMMIT_TAG"
     - docker rm -f "$APP_CONTAINER_NAME" || true
     - docker run -d --name "$APP_CONTAINER_NAME" --restart unless-stopped -p "$APP_PORT:$APP_PORT" "$IMAGE_REPO:$CI_COMMIT_TAG"
