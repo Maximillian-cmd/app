@@ -9,6 +9,9 @@ workflow:
       when: never
     - if: '$CI_COMMIT_BRANCH'
 
+variables:
+  IMAGE_REPO: "$DOCKERHUB_REPO"
+
 stages:
   - lint
   - build
@@ -63,3 +66,43 @@ sast-bandit:
     - if: '$CI_COMMIT_TAG =~ /^v.*/'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH'
+
+build-image:
+  extends: .docker-dind-job
+  stage: build
+  needs:
+    - ruff
+    - hadolint
+    - sast-bandit
+  script:
+    - docker version
+    - docker build -t "$IMAGE_REPO:$CI_COMMIT_SHA" .
+    - docker save "$IMAGE_REPO:$CI_COMMIT_SHA" -o image.tar
+  artifacts:
+    expire_in: 1 day
+    paths:
+      - image.tar
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
+
+
+push-image:
+  extends: .docker-dind-job
+  stage: publish
+  needs:
+    - job: build-image
+      artifacts: true
+  script:
+    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+    - docker load -i image.tar
+    - docker push "$IMAGE_REPO:$CI_COMMIT_SHA"
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        docker tag "$IMAGE_REPO:$CI_COMMIT_SHA" "$IMAGE_REPO:$CI_COMMIT_TAG"
+        docker push "$IMAGE_REPO:$CI_COMMIT_TAG"
+      fi
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
