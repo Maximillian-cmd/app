@@ -17,7 +17,7 @@ deploy:
     - $ENVIRONMENT
   before_script: []
   variables:
-    DOCKER_HOST: "unix:///var/run/docker.sock"
+    DOCKER_HOST: "unix:///host-docker.sock"
     DOCKER_TLS_CERTDIR: ""
   script:
     - docker version
