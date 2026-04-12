@@ -194,3 +194,24 @@ deploy-manual-child:
     ENVIRONMENT: "$ENVIRONMENT"
   rules:
     - if: '$DEPLOY_ONLY == "true" && $IMAGE_TAG && $ENVIRONMENT'
+
+zap-baseline-staging:
+  image: ghcr.io/zaproxy/zaproxy:stable
+  stage: security
+  tags:
+    - ci
+    - docker
+  needs:
+    - job: deploy-staging-child
+  before_script: []
+  script:
+    - zap-baseline.py -t "$STAGING_URL" -m 2 -J zap-report.json -r zap-report.html -w zap-report.md -I
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - zap-report.json
+      - zap-report.html
+      - zap-report.md
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
