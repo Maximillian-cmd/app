@@ -7,7 +7,7 @@ stages:
 
 variables:
   IMAGE_REPO: "$DOCKERHUB_REPO"
-  APP_CONTAINER_NAME: "app"
+  APP_CONTAINER_NAME: "currency-app"
   APP_PORT: "8000"
 
 deploy:
