@@ -103,7 +103,7 @@ push-image:
     - job: build-image
       artifacts: true
   script:
-    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+    - printf "%s" "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
     - docker load -i image.tar
     - docker push "$IMAGE_REPO:$CI_COMMIT_SHA"
     - |
