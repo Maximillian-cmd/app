@@ -102,6 +102,7 @@ push-image:
   needs:
     - job: build-image
       artifacts: true
+      
   script:
     - docker login -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
     - docker load -i image.tar
