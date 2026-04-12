@@ -29,10 +29,22 @@
     - docker
   services:
     - name: docker:27-dind
+      command:
+        - --tls=false
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
-  before_script: []
+    DOCKER_DRIVER: overlay2
+    DOCKER_BUILDKIT: "1"
+    BUILDKIT_PROGRESS: plain
+  before_script:
+    - |
+      if [ -n "${CI_REGISTRY:-}" ] && [ -n "${CI_REGISTRY_USER:-}" ] && [ -n "${CI_REGISTRY_PASSWORD:-}" ]; then
+        echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+      else
+        echo "GitLab Registry credentials не доступны" >&2
+        exit 1
+      fi
 
 .curl-job:
   image: curlimages/curl:8.7.1
