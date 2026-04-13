@@ -1,11 +1,12 @@
-from fastapi import FastAPI
-import httpx
-import uvicorn
 from contextlib import asynccontextmanager
 
+import httpx
+import uvicorn
+from fastapi import FastAPI
+
 from api.routes import router
-from infrastructure.redis_cache import RedisCache
 from config import settings
+from infrastructure.redis_cache import RedisCache
 
 
 @asynccontextmanager
@@ -19,9 +20,7 @@ async def lifespan(app: FastAPI):
             write=settings.HTTP_WRITE_TIMEOUT,
             pool=settings.HTTP_POOL_TIMEOUT,
         ),
-        headers={
-            "User-Agent": f"{settings.SERVICE_NAME}/{settings.VERSION}"
-        },
+        headers={"User-Agent": f"{settings.SERVICE_NAME}/{settings.VERSION}"},
     )
 
     await app.state.cache.initialize()
