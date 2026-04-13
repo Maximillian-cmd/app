@@ -14,6 +14,15 @@ variables:
   IMAGE_REPO: "$DOCKERHUB_REPO"
   APP_CONTAINER_NAME: "app"
   APP_PORT: "8000"
+  IMAGE_TAG:
+    value: ""
+    description: "Только для ручного деплоя: тег Docker-образа или SHA коммита для развёртывания."
+  ENVIRONMENT:
+    value: "staging"
+    options:
+      - "staging"
+      - "production"
+    description: "Только для ручного деплоя: целевое окружение."
 
 stages:
   - lint
@@ -102,9 +111,8 @@ push-image:
   needs:
     - job: build-image
       artifacts: true
-      
   script:
-    - docker login -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
+    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
     - docker load -i image.tar
     - docker push "$IMAGE_REPO:$CI_COMMIT_SHA"
     - |
@@ -149,7 +157,7 @@ deploy-manual-child:
       - local: '.gitlab/ci/deploy-child.yml'
     strategy: depend
   variables:
-    IMAGE_TAG: "$DEPLOY_IMAGE_TAG"
-    ENVIRONMENT: "$DEPLOY_ENVIRONMENT"
+    IMAGE_TAG: "$IMAGE_TAG"
+    ENVIRONMENT: "$ENVIRONMENT"
   rules:
-    - if: '$DEPLOY_ONLY == "true" && $DEPLOY_IMAGE_TAG && $DEPLOY_ENVIRONMENT'
+    - if: '$DEPLOY_ONLY == "true" && $IMAGE_TAG && $ENVIRONMENT'
