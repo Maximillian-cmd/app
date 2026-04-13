@@ -29,7 +29,7 @@ deploy:
     - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
     - docker pull "$IMAGE_REPO:$IMAGE_TAG"
     - docker rm -f "$APP_CONTAINER_NAME" || true
-    - docker run -d --name "$APP_CONTAINER_NAME" --restart unless-stopped -p 127.0.0.1:$APP_PORT:$APP_PORT "$IMAGE_REPO:$IMAGE_TAG"
+    - docker run -d --name "$APP_CONTAINER_NAME" --restart unless-stopped -p $APP_PORT:$APP_PORT "$IMAGE_REPO:$IMAGE_TAG"
 
 smoke:
   stage: smoke
