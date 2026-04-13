@@ -1,8 +1,7 @@
 from datetime import date
-from typing import List, Optional
 
-from domain.entities import CurrencyRate
 from application.ports import CurrencyRepository
+from domain.entities import CurrencyRate
 
 
 class GetCurrencyRates:
@@ -10,18 +9,13 @@ class GetCurrencyRates:
         self._repo = repo
 
     async def execute(
-        self,
-        target_date: date,
-        currency_code: Optional[str] = None
-    ) -> List[CurrencyRate]:
+        self, target_date: date, currency_code: str | None = None
+    ) -> list[CurrencyRate]:
 
         rates = await self._repo.get_rates_on_date(target_date)
 
         if currency_code:
-            filtered = [
-                r for r in rates
-                if r.code.upper() == currency_code.upper()
-            ]
+            filtered = [r for r in rates if r.code.upper() == currency_code.upper()]
 
             if not filtered:
                 raise ValueError(

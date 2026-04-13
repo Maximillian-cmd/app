@@ -17,3 +17,19 @@ redis = "^5.0"
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["B008", "B904"]
+
+[dependency-groups]
+dev = [
+    "ruff (>=0.15.9,<0.16.0)",
+    "pytest (>=9.0.2,<10.0.0)",
+    "pytest-asyncio (>=1.3.0,<2.0.0)",
+    "hadolint-py (>=2.14.0.1,<3.0.0.0)"
+]

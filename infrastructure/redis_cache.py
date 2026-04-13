@@ -3,12 +3,11 @@ from __future__ import annotations
 import json
 import logging
 from datetime import date
-from typing import List, Optional
 
-from redis.asyncio import from_url
+from redis.asyncio import Redis, from_url
 
-from domain.entities import CurrencyRate
 from config import settings
+from domain.entities import CurrencyRate
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +58,7 @@ class RedisCache:
     def _make_key(self, target_date: date) -> str:
         return f"cbr:rates:{target_date.isoformat()}"
 
-    async def get_rates(self, target_date: date) -> Optional[List[CurrencyRate]]:
+    async def get_rates(self, target_date: date) -> list[CurrencyRate] | None:
         if not self.is_connected or self._client is None:
             return None
 
@@ -78,7 +77,7 @@ class RedisCache:
             logger.exception("Ошибка чтения кэша из Redis")
             return None
 
-    async def set_rates(self, target_date: date, rates: List[CurrencyRate]) -> None:
+    async def set_rates(self, target_date: date, rates: list[CurrencyRate]) -> None:
         if not self.is_connected or self._client is None:
             return
 
