@@ -254,7 +254,7 @@ release-tag:
     description: "./release-notes.md"
     assets:
       links:
-        - name: "Docker image $CI_COMMIT_TAG"
+        - name: "Docker образ $CI_COMMIT_TAG"
           url: "https://hub.docker.com/r/$DOCKERHUB_REPO/tags?name=$CI_COMMIT_TAG"
           link_type: image
         - name: "Пайплайн $CI_PIPELINE_ID"
