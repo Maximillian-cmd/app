@@ -165,7 +165,9 @@ deploy-manual-child:
     - if: '$DEPLOY_ONLY == "true" && $IMAGE_TAG && $ENVIRONMENT'
 
 trivy-image:
-  image: get.trivy.dev/image/trivy:0.68.2
+  image:
+    name: get.trivy.dev/image/trivy:0.68.2
+    entrypoint: [""]
   stage: security
   tags:
     - ci
@@ -182,6 +184,7 @@ trivy-image:
       artifacts: true
   before_script: []
   script:
+    - trivy --version
     - trivy image --input image.tar --severity HIGH,CRITICAL --exit-code 0 --format json --output trivy-report.json
     - trivy image --input image.tar --format cyclonedx --output trivy-sbom.cdx.json
   artifacts:
