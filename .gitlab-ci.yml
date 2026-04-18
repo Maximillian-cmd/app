@@ -29,6 +29,8 @@ stages:
   - build
   - publish
   - deploy
+  - security
+  - release
 
 ruff:
   extends: .python-poetry-job
@@ -161,3 +163,102 @@ deploy-manual-child:
     ENVIRONMENT: "$ENVIRONMENT"
   rules:
     - if: '$DEPLOY_ONLY == "true" && $IMAGE_TAG && $ENVIRONMENT'
+
+trivy-image:
+  image: get.trivy.dev/image/trivy:0.68.2
+  stage: security
+  tags:
+    - ci
+    - docker
+  variables:
+    TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.trivycache"
+    TRIVY_NO_PROGRESS: "true"
+  cache:
+    key: trivy-cache
+    paths:
+      - .trivycache/
+  needs:
+    - job: build-image
+      artifacts: true
+  before_script: []
+  script:
+    - trivy image --input image.tar --severity HIGH,CRITICAL --exit-code 0 --format json --output trivy-report.json
+    - trivy image --input image.tar --format cyclonedx --output trivy-sbom.cdx.json
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - trivy-report.json
+      - trivy-sbom.cdx.json
+  rules:
+    - if: '$DEPLOY_ONLY == "true"'
+      when: never
+    - if: '$CI_COMMIT_TAG =~ /^v.*/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
+
+zap-baseline-staging:
+  image: ghcr.io/zaproxy/zaproxy:stable
+  stage: security
+  tags:
+    - ci
+    - docker
+  needs:
+    - job: deploy-staging-child
+  before_script: []
+  script:
+    - zap-baseline.py -t "$STAGING_URL" -m 2 -J zap-report.json -r zap-report.html -w zap-report.md -I
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - zap-report.json
+      - zap-report.html
+      - zap-report.md
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
+
+release-tag:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  needs:
+    - job: deploy-production-child
+    - job: trivy-image
+  variables:
+    GIT_STRATEGY: fetch
+    GIT_DEPTH: "0"
+  before_script: []
+  script:
+    - git fetch --tags --force
+    - |
+      PREV_TAG="$(git tag --sort=-version:refname | grep -Fxv "$CI_COMMIT_TAG" | head -n1)"
+      {
+        echo "# Релиз $CI_COMMIT_TAG"
+        echo "Опубликовано в pipeline #$CI_PIPELINE_ID"
+        echo
+        if [ -n "$PREV_TAG" ]; then
+          echo "## Изменения с момента $PREV_TAG"
+          git log --no-merges --pretty=format:'- %h %s (%an)' "${PREV_TAG}..${CI_COMMIT_SHA}"
+        else
+          echo "## Изменения"
+          git log --no-merges --pretty=format:'- %h %s (%an)' "$CI_COMMIT_SHA"
+        fi
+        echo
+        echo "## Ассеты"
+        echo "- Docker image: \`$IMAGE_REPO:$CI_COMMIT_TAG\`"
+        echo "- Pipeline: $CI_PROJECT_URL/-/pipelines/$CI_PIPELINE_ID"
+      } > release-notes.md
+    - cat release-notes.md
+  release:
+    tag_name: "$CI_COMMIT_TAG"
+    name: "Релиз $CI_COMMIT_TAG"
+    description: "./release-notes.md"
+    assets:
+      links:
+        - name: "Docker образ $CI_COMMIT_TAG"
+          url: "https://hub.docker.com/r/$DOCKERHUB_REPO/tags?name=$CI_COMMIT_TAG"
+          link_type: image
+        - name: "Пайплайн $CI_PIPELINE_ID"
+          url: "$CI_PROJECT_URL/-/pipelines/$CI_PIPELINE_ID"
+          link_type: other
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*/'
