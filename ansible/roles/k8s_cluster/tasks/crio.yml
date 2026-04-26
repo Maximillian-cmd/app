@@ -1,0 +1,29 @@
+- name: Устанавливаем CRI-O
+  ansible.builtin.apt:
+    name: "{{ cri_o_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Создаем папку конфигурации CRI-O
+  ansible.builtin.file:
+    path: /etc/crio/crio.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Настраиваем CRI-O
+  ansible.builtin.copy:
+    dest: /etc/crio/crio.conf.d/99-kubernetes.conf
+    mode: "0644"
+    content: |
+      [crio.runtime]
+      cgroup_manager = "systemd"
+      conmon_cgroup = "pod"
+  notify: Рестарт crio
+
+- name: Запускаем CRI-O
+  ansible.builtin.systemd:
+    name: crio
+    enabled: true
+    state: started
+  when: k8s_manage_services | bool
