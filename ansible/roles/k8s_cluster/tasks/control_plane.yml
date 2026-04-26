@@ -1,0 +1,33 @@
+- name: Проверяем, был ли kubeadm init
+  ansible.builtin.stat:
+    path: /etc/kubernetes/admin.conf
+  register: admin_conf
+
+- name: Пишем kubeadm config
+  ansible.builtin.copy:
+    dest: "{{ k8s_kubeadm_config_path }}"
+    mode: "0600"
+    content: |
+      apiVersion: kubeadm.k8s.io/v1beta3
+      kind: InitConfiguration
+      localAPIEndpoint:
+        advertiseAddress: "{{ k8s_apiserver_advertise_address }}"
+      nodeRegistration:
+        criSocket: "{{ k8s_cri_socket }}"
+        kubeletExtraArgs:
+          cgroup-driver: "systemd"
+      ---
+      apiVersion: kubeadm.k8s.io/v1beta3
+      kind: ClusterConfiguration
+      clusterName: "{{ k8s_cluster_name }}"
+      networking:
+        podSubnet: "{{ k8s_pod_network_cidr }}"
+        serviceSubnet: "{{ k8s_service_cidr }}"
+  when: not admin_conf.stat.exists
+
+- name: Запускаем kubeadm init
+  ansible.builtin.command: >-
+    kubeadm init --config {{ k8s_kubeadm_config_path }}
+    {% if k8s_kubeadm_ignore_preflight_errors | length > 0 %}--ignore-preflight-errors={{ k8s_kubeadm_ignore_preflight_errors }}{% endif %}
+  changed_when: true
+  when: not admin_conf.stat.exists
