@@ -1,24 +1,30 @@
 - name: Проверяем тип ОС
   ansible.builtin.assert:
-    that: ansible_facts['os_family'] == 'Debian'
+    that:
+      - ansible_facts['os_family'] == 'Debian'
     fail_msg: "Нужен Debian/Ubuntu. Для другой ОС надо менять пакетный менеджер."
 
 - name: Проверяем место в /
-  ansible.builtin.command: df -Pm / --output=avail
-  register: root_space
+  ansible.builtin.command: df -m --output=avail /
+  register: k8s_df_root
   changed_when: false
 
 - name: Проверяем место в /var
-  ansible.builtin.command: df -Pm /var --output=avail
-  register: var_space
+  ansible.builtin.command: df -m --output=avail /var
+  register: k8s_df_var
   changed_when: false
+
+- name: Запоминаем свободное место
+  ansible.builtin.set_fact:
+    k8s_root_free_mb: "{{ k8s_df_root.stdout_lines[-1] | trim | int }}"
+    k8s_var_free_mb: "{{ k8s_df_var.stdout_lines[-1] | trim | int }}"
 
 - name: Проверяем минимальное свободное место
   ansible.builtin.assert:
     that:
-      - root_space.stdout_lines[1] | int >= k8s_min_root_free_mb | int
-      - var_space.stdout_lines[1] | int >= k8s_min_var_free_mb | int
-    fail_msg: "На машине мало места для установки Kubernetes."
+      - k8s_root_free_mb | int >= k8s_min_root_free_mb | int
+      - k8s_var_free_mb | int >= k8s_min_var_free_mb | int
+    fail_msg: "На машине мало места. Проверь / и /var."
 
 - name: Ставим базовые пакеты
   ansible.builtin.apt:
@@ -27,7 +33,7 @@
     update_cache: true
     cache_valid_time: 3600
 
-- name: Настраиваем kernel-модули
+- name: Добавляем kernel-модули
   ansible.builtin.copy:
     dest: /etc/modules-load.d/k8s.conf
     mode: "0644"
@@ -35,16 +41,19 @@
       overlay
       br_netfilter
 
-- name: Подгружаем kernel-модули
-  ansible.builtin.command: "modprobe {{ item }}"
-  loop:
-    - overlay
-    - br_netfilter
+- name: Загружаем overlay
+  ansible.builtin.command: modprobe overlay
   changed_when: false
   failed_when: false
   when: k8s_apply_runtime_kernel_changes | bool
 
-- name: Настраиваем sysctl
+- name: Загружаем br_netfilter
+  ansible.builtin.command: modprobe br_netfilter
+  changed_when: false
+  failed_when: false
+  when: k8s_apply_runtime_kernel_changes | bool
+
+- name: Пишем sysctl для Kubernetes
   ansible.builtin.copy:
     dest: /etc/sysctl.d/99-kubernetes-cri.conf
     mode: "0644"
@@ -60,7 +69,7 @@
 
 - name: Проверяем swap
   ansible.builtin.command: swapon --noheadings --show
-  register: swap_status
+  register: k8s_swap_status
   changed_when: false
   failed_when: false
 
@@ -69,7 +78,7 @@
   changed_when: true
   when:
     - k8s_apply_runtime_kernel_changes | bool
-    - swap_status.stdout | length > 0
+    - k8s_swap_status.stdout | length > 0
 
 - name: Убираем swap из fstab
   ansible.builtin.replace:
