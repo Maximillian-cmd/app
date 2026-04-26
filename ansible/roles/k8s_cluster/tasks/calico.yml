@@ -39,3 +39,13 @@
   ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf -n tigera-operator wait deployment/tigera-operator --for=condition=Available --timeout=180s
   changed_when: false
   failed_when: false
+
+- name: Показываем Pod'ы Tigera operator
+  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf get pods -n tigera-operator -o wide
+  register: calico_operator_pods
+  changed_when: false
+  failed_when: false
+
+- name: Печатаем Pod'ы Tigera operator
+  ansible.builtin.debug:
+    msg: "{{ calico_operator_pods.stdout_lines | default([]) }}"
