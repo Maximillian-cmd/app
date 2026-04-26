@@ -38,3 +38,10 @@
   when:
     - not (k8s_skip_cluster_bootstrap | bool)
     - inventory_hostname in groups.get('workers', [])
+
+- name: Проверка кластера
+  ansible.builtin.import_tasks: verify.yml
+  when:
+    - not (k8s_skip_cluster_bootstrap | bool)
+    - k8s_run_final_verify | bool
+    - inventory_hostname == (groups.get('masters', []) | first | default(''))

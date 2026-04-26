@@ -1,0 +1,22 @@
+- name: Ждем Ready для всех нод
+  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf wait --for=condition=Ready nodes --all --timeout=300s
+  changed_when: false
+  failed_when: false
+
+- name: Показываем ноды
+  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf get nodes -o wide
+  register: nodes_result
+  changed_when: false
+
+- name: Печатаем ноды
+  ansible.builtin.debug:
+    msg: "{{ nodes_result.stdout_lines }}"
+
+- name: Показываем Pod'ы
+  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf get pods -A
+  register: pods_result
+  changed_when: false
+
+- name: Печатаем Pod'ы
+  ansible.builtin.debug:
+    msg: "{{ pods_result.stdout_lines }}"
