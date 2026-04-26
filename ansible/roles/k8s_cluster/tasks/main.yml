@@ -17,3 +17,6 @@
 
 - name: Установка CRI-O
   ansible.builtin.import_tasks: crio.yml
+
+- name: Установка Kubernetes-пакетов
+  ansible.builtin.import_tasks: kube_packages.yml

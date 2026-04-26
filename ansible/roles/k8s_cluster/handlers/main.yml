@@ -3,3 +3,9 @@
     name: crio
     state: restarted
   when: k8s_manage_services | bool
+
+- name: Рестарт kubelet
+  ansible.builtin.systemd:
+    name: kubelet
+    state: restarted
+  when: k8s_manage_services | bool
