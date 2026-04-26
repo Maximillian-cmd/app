@@ -488,59 +488,73 @@ ansible/
 В результате получился Ansible-проект для автоматизированной подготовки узлов Kubernetes.
 
 [Наверх](#top)
+
 ---
 
 <a id="hw6"></a>
 
 ## Домашнее задание 6 — Kubernetes-кластер
 
-В этом задании нужно было организовать Kubernetes-кластер с помощью `kubeadm` и `kubectl` на базе `CRI-O` версии `1.28+`, а также подключить CNI-плагин `Calico`.
+В этом домашнем задании я организовал Kubernetes-кластер на трех виртуальных машинах с помощью `kubeadm`, `kubectl`, `CRI-O` и CNI-плагина `Calico`.
 
-Дополнительная часть со звездочкой — сделать установку через Ansible playbook. Я выбрал именно этот вариант, потому что так все этапы можно повторить одной командой, а не выполнять вручную на каждой машине.
+Дополнительно я сделал установку через Ansible playbook, чтобы не выполнять все команды вручную на каждой машине.
 
-### Состав кластера
+Общую последовательность установки я сверял с лекционными ссылками, в первую очередь со статьей ["Гайд для новичков по установке Kubernetes"](https://habr.com/ru/articles/725640/). Оттуда я позаимствовал общий порядок действий: подготовить узлы, поставить container runtime, установить `kubelet/kubeadm/kubectl`, выполнить `kubeadm init`, поставить сетевой плагин и уже потом проверять кластер тестовыми Pod'ами. В моем варианте это было переложено на Ansible и CRI-O.
 
-| Узел | Группа Ansible | Роль в Kubernetes | IP |
+
+### Что нужно было сделать
+
+По заданию нужно было:
+
+- организовать k8s-кластер с помощью `kubeadm` и `kubectl`;
+- использовать container runtime `CRI-O` версии `1.28+`;
+- использовать CNI-плагин `Calico`;
+- описать этапы создания кластера;
+- описать проблемы, которые возникли во время работы, и способы их решения;
+- проверить, что кластер доступен через `kubectl`;
+- проверить, что из Pod'а с образом `busybox` можно выполнить `ping 8.8.8.8`.
+
+Задание со звездочкой - организовать кластер через Ansible playbook.
+
+### Машины
+
+В работе использовались три виртуальные машины:
+
+| Машина | IP | Роль в Ansible | Роль в k8s |
 |---|---|---|---|
-| `master` | `masters` | control-plane | `10.184.0.125` |
-| `worker-1` | `workers` | worker node | `10.184.0.103` |
-| `worker-2` | `workers` | worker node | `10.184.0.126` |
+| `master` | `10.184.0.125` | `masters` | control-plane |
+| `worker-1` | `10.184.0.103` | `workers` | worker |
+| `worker-2` | `10.184.0.126` | `workers` | worker |
 
-Схема получилась такая:
+Схема кластера:
 
 ```text
-                       kubectl
-                          |
-                          v
-             +--------------------------+
-             | master / control-plane   |
-             | kube-apiserver           |
-             | etcd                     |
-             | kube-scheduler           |
-             | controller-manager       |
-             | kubelet                  |
-             | CRI-O                    |
-             +--------------------------+
-                    |              |
-                    v              v
-        +----------------+    +----------------+
-        | worker-1       |    | worker-2       |
-        | kubelet        |    | kubelet        |
-        | CRI-O          |    | CRI-O          |
-        | workload Pods  |    | workload Pods  |
-        +----------------+    +----------------+
+                    kubectl
+                       |
+                       v
+        +------------------------------+
+        | master / control-plane       |
+        | - kube-apiserver             |
+        | - etcd                       |
+        | - kube-scheduler             |
+        | - controller-manager         |
+        | - kubelet                    |
+        | - CRI-O                      |
+        | - Calico                     |
+        +------------------------------+
+             |                    |
+             v                    v
++---------------------+    +---------------------+
+| worker-1            |    | worker-2            |
+| - kubelet           |    | - CRI-O             |
+| - CRI-O             |    | - kubelet           |
+| - workload Pods     |    | - workload Pods     |
++---------------------+    +---------------------+
 ```
 
-Это не single-node кластер: control-plane находится на `master`, а workload должен запускаться на `worker-1` и `worker-2`.
+### Что я добавил в проект
 
-[Наверх](#top)
----
-
-<a id="hw6-ansible"></a>
-
-### Что добавлено для задания 6
-
-Для новой работы я добавил отдельную роль:
+Для этого задания я добавил новую Ansible-роль:
 
 ```text
 ansible/roles/k8s_cluster/
@@ -553,13 +567,41 @@ ansible/playbooks/install_k8s_cluster.yml
 ansible/playbooks/check_k8s_cluster.yml
 ```
 
-и общие переменные:
+И общие переменные:
 
 ```text
 ansible/group_vars/all.yml
 ```
 
-Основные настройки:
+### Структура новой роли
+
+```text
+ansible/roles/k8s_cluster/
+├── README.md
+├── defaults/
+│   └── main.yml
+├── handlers/
+│   └── main.yml
+├── molecule/
+│   └── default/
+│       ├── converge.yml
+│       ├── molecule.yml
+│       └── verify.yml
+└── tasks/
+    ├── main.yml
+    ├── preflight.yml
+    ├── repositories.yml
+    ├── crio.yml
+    ├── kube_packages.yml
+    ├── control_plane.yml
+    ├── calico.yml
+    ├── workers.yml
+    └── verify.yml
+```
+
+### Основные переменные
+
+Основные настройки вынесены в `ansible/group_vars/all.yml`:
 
 ```yaml
 k8s_version: "v1.32"
@@ -572,30 +614,472 @@ k8s_cluster_name: "homework-k8s"
 k8s_cri_socket: "unix:///var/run/crio/crio.sock"
 ```
 
-`CRI-O` используется версии `v1.32`, то есть условие `1.28+` выполняется.
+### Что делает роль `k8s_cluster`
 
-### Этапы работы роли `k8s_cluster`
+Роль разбита на несколько этапов.
 
-Роль делает следующие шаги:
+#### 1. Предварительные проверки
 
-1. Проверяет ОС, свободное место, swap и базовые требования.
-2. Готовит kernel-модули и sysctl-настройки.
-3. Добавляет репозитории Kubernetes и CRI-O.
-4. Устанавливает `cri-o`, `kubelet`, `kubeadm`, `kubectl`.
-5. На `master` выполняет `kubeadm init`.
-6. Устанавливает Calico как CNI.
-7. Подключает `worker-1` и `worker-2` через `kubeadm join`.
-8. Проверяет `kubectl get nodes`, `kubectl get pods -A` и ping наружу из Pod'а.
+На всех машинах проверяется:
 
-### Проверка через Molecule
+- тип ОС;
+- свободное место на диске;
+- наличие нужных системных возможностей;
+- состояние swap.
 
-Перед запуском на настоящих машинах я проверил роль через Molecule:
+Также подготавливаются kernel-модули и sysctl-настройки:
+
+```text
+overlay
+br_netfilter
+```
+
+```text
+net.bridge.bridge-nf-call-iptables = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+net.ipv4.ip_forward = 1
+```
+
+#### 2. Репозитории
+
+Роль добавляет apt-репозитории Kubernetes и CRI-O.
+
+#### 3. Установка пакетов
+
+На всех нодах устанавливаются:
+
+```text
+cri-o
+kubelet
+kubeadm
+kubectl
+```
+
+После установки пакеты фиксируются через `apt-mark hold`, чтобы случайное обновление системы не поменяло версии Kubernetes-компонентов.
+
+#### 4. Инициализация master
+
+На машине `master` выполняется `kubeadm init`.
+
+После этого роль:
+
+- создает kubeconfig для пользователя;
+- генерирует join-команду;
+- сохраняет join-команду для подключения worker-нод.
+
+#### 5. Установка Calico
+
+На `master` устанавливается Calico. Для этого применяются CRD Calico operator, Tigera operator и custom resources.
+
+
+
+#### 6. Подключение worker-нод
+
+На `worker-1` и `worker-2` выполняется `kubeadm join`.
+
+После этого они подключаются к кластеру как worker-ноды.
+
+#### 7. Проверка
+
+В конце роль проверяет:
+
+```bash
+kubectl get nodes -o wide
+kubectl get pods -A
+```
+
+Также создается тестовый Pod с образом `busybox`, из которого выполняется проверка:
+
+```bash
+ping -c 3 8.8.8.8
+```
+
+### Проверка роли через Molecule
+
+Перед запуском на реальных машинах я проверил роль через Molecule.
+
+Molecule поднимает тестовые контейнеры:
+
+```text
+molecule-master
+molecule-worker-1
+molecule-worker-2
+```
+
+Molecule не запускается настоящий `kubeadm init`. Тут проверяются подготовительные шаги роли, установка пакетов, создание файлов и идемпотентность.
+
+Запуск Molecule:
 
 ```bash
 cd ansible/roles/k8s_cluster
 molecule test
 ```
 
-В Molecule не запускается настоящий `kubeadm init`, потому что Docker-контейнеры не являются полноценными ВМ для control-plane. Там проверяются подготовительные шаги роли, установка пакетов, создание файлов и идемпотентность.
+### Проверки перед установкой на реальные машины
+
+Перед запуском установки я проверил, что inventory видит все машины:
+
+```bash
+cd ansible
+ansible-inventory --graph
+ansible all --list-hosts
+```
+
+Проверил доступность машин по сети:
+
+```bash
+ping -c 3 10.184.0.125
+ping -c 3 10.184.0.103
+ping -c 3 10.184.0.126
+```
+
+Проверил SSH-доступ через Ansible:
+
+```bash
+ansible all -m ping
+```
+
+Проверил `sudo`:
+
+```bash
+ansible all -b -m command -a "whoami" -K
+```
+
+Проверил ресурсы на машинах:
+
+```bash
+ansible all -m shell -a "echo HOST=$(hostname); df -h / /var; free -h; nproc; swapon --show || true"
+```
+
+Проверил DNS до нужных репозиториев:
+
+```bash
+ansible all -m shell -a "getent hosts pkgs.k8s.io download.opensuse.org raw.githubusercontent.com"
+```
+
+### Команды установки
+
+Установка запускается с управляющей машины из папки `ansible`:
+
+```bash
+cd ansible
+mkdir -p ../logs
+
+ANSIBLE_STDOUT_CALLBACK=default \
+ansible-playbook playbooks/install_k8s_cluster.yml -K -f 1 2>&1 | tee ../logs/install_k8s_cluster_$(date +%Y-%m-%d_%H-%M-%S).log
+```
+
+Флаг `-K` нужен для ввода sudo-пароля. Флаг `-f 1` я использовал, чтобы Ansible выполнял задачи последовательно по одной машине. Это удобнее для небольших виртуальных машин и нестабильной загрузки пакетов.
+
+### Проверка после установки
+
+После установки можно запустить отдельный проверочный playbook:
+
+```bash
+ANSIBLE_STDOUT_CALLBACK=default \
+ansible-playbook playbooks/check_k8s_cluster.yml -K 2>&1 | tee ../logs/check_k8s_cluster_$(date +%Y-%m-%d_%H-%M-%S).log
+```
+
+Также можно проверить вручную на `master`:
+
+```bash
+ssh master@10.184.0.125
+```
+
+```bash
+kubectl cluster-info
+kubectl get nodes -o wide
+kubectl get pods -A
+```
+
+Проверка `busybox`:
+
+```bash
+kubectl run k8s-egress-test \
+  --image=busybox:1.36 \
+  --restart=Never \
+  --rm -i \
+  --command -- sh -c "ping -c 3 8.8.8.8"
+```
+
+### Что должно выйти
+
+После успешного выполнения playbook получился кластер из 3 машин:
+
+```text
+master    Ready    control-plane
+worker-1  Ready    <none>
+worker-2  Ready    <none>
+```
+
+Также должны быть доступны команды:
+
+```bash
+kubectl cluster-info
+kubectl get nodes -o wide
+kubectl get pods -A
+```
+
+И должна проходить проверка выхода из Pod'а наружу:
+
+```bash
+ping -c 3 8.8.8.8
+```
+
+### Скриншоты
+
+На скриншотах ниже я фиксирую результат выполнения задания и основные проверки после установки.
+
+Первый скриншот показывает, что Ansible видит все три машины из inventory и что до них есть сетевой доступ. Второй скриншот подтверждает, что Ansible может подключаться к узлам, выполнять команды и что на машинах достаточно ресурсов для работы кластера.
+
+Следующие скриншоты подтверждают уже сам Kubernetes-кластер: `kubectl get nodes` показывает, что `master`, `worker-1` и `worker-2` подключены к кластеру и находятся в состоянии `Ready`. Финальный скриншот с `busybox` показывает, что из Pod'а можно выполнить `ping 8.8.8.8`, то есть Pod-сеть и выход наружу работают.
+
+Таким образом, этими проверками подтверждается, что кластер создан через Ansible, доступен через `kubectl`, использует worker-ноды и проходит требуемую проверку с `busybox`.
+
+![Inventory и ping до машин](images/hw6_inventory_and_ping.png)
+
+![Ansible ping и проверка ресурсов](images/hw6_ansible_ping_and_resources.png)
+
+![kubectl get nodes](images/hw6_kubectl_get_nodes.png)
+
+![busybox ping 8.8.8.8](images/hw6_busybox_ping.png)
+
+### Проблемы при подготовке машин
+
+#### Ansible сначала не видел роль
+
+Первую проверку playbook я запустил из корня проекта:
+
+```bash
+ansible-playbook --syntax-check ansible/playbooks/install_k8s_cluster.yml
+```
+
+Ansible не увидел локальный `ansible.cfg`, поэтому не подхватил `roles_path = ./roles` и не смог найти роль `k8s_cluster`.
+
+Решение — запускать Ansible-команды из папки `ansible`:
+
+```bash
+cd ansible
+ansible-playbook --syntax-check playbooks/install_k8s_cluster.yml
+ansible-playbook --syntax-check playbooks/check_k8s_cluster.yml
+```
+
+#### Molecule нашел ошибки до запуска на ВМ
+
+Molecule помог поймать несколько проблем до запуска на настоящих машинах:
+
+- команда `df -Pm / --output=avail` была неправильной, потому что эти флаги конфликтуют;
+- в проверке свободного места сначала использовались старые имена переменных;
+- после исправления я стал сохранять значения через `set_fact` и проверять уже их.
+
+Исправленная логика стала такой:
+
+```yaml
+- name: Запоминаем свободное место
+  ansible.builtin.set_fact:
+    k8s_root_free_mb: "{{ k8s_df_root.stdout_lines[-1] | trim | int }}"
+    k8s_var_free_mb: "{{ k8s_df_var.stdout_lines[-1] | trim | int }}"
+```
+
+#### На worker-1 было мало места
+
+Перед установкой я проверил ресурсы:
+
+```bash
+ansible all -m shell -a "echo HOST=$(hostname); df -h / /var; free -h; nproc; swapon --show || true"
+```
+
+На `worker-1` сначала было занято почти всё место. Проверка показала, что основная часть лежала в `/var/lib`, где остались Docker-данные от старого приложения и GitLab Runner.
+
+Я остановил старые контейнеры и почистил Docker:
+
+```bash
+sudo docker stop app redis
+sudo docker rm app redis
+sudo docker system prune -f
+sudo apt-get clean
+sudo journalctl --vacuum-time=2d
+```
+
+После этого на `worker-1` стало около 3.9G свободного места, и установку стало безопаснее продолжать.
+
+#### Hostname у всех машин был одинаковый
+
+Перед установкой все машины отдавали одинаковый hostname. Для Kubernetes это неудобно, поэтому я явно задал имена:
+
+```bash
+ansible master -b -m hostname -a "name=master" -K
+ansible worker-1 -b -m hostname -a "name=worker-1" -K
+ansible worker-2 -b -m hostname -a "name=worker-2" -K
+```
+
+Потом проверил:
+
+```bash
+ansible all -m shell -a 'echo HOST=$(hostname)'
+```
+
+
+
+### Проблема с загрузкой Kubernetes-пакетов
+
+Во время установки возникла проблема с загрузкой пакета `kubernetes-cni` из Kubernetes-репозитория. На виртуальных машинах `apt` несколько раз зависал или падал по timeout при скачивании `.deb` с CDN.
+
+Сначала я пробовал обычный вариант:
+
+```bash
+ansible all -b -f 1 -m shell -a "DEBIAN_FRONTEND=noninteractive apt-get install -y --fix-missing kubernetes-cni" -K
+```
+
+Но загрузка продолжала зависать. После этого я скачал `.deb` на управляющую машину, скопировал его на узлы и установил локально через `dpkg`.
+
+На управляющей машине:
+
+```bash
+mkdir -p tmp-debs
+
+curl -L \
+  --retry 20 \
+  --retry-delay 5 \
+  --connect-timeout 30 \
+  --max-time 900 \
+  -o tmp-debs/kubernetes-cni_1.6.0-1.1_amd64.deb \
+  'https://prod-cdn.packages.k8s.io/repositories/isv:/kubernetes:/core:/stable:/v1.32/deb/amd64/kubernetes-cni_1.6.0-1.1_amd64.deb'
+```
+
+Потом я скопировал пакет на все машины:
+
+```bash
+ansible all -b -m copy \
+  -a "src=../tmp-debs/kubernetes-cni_1.6.0-1.1_amd64.deb dest=/tmp/kubernetes-cni_1.6.0-1.1_amd64.deb mode=0644" \
+  -K
+```
+
+И установил его низкоуровневым пакетным менеджером:
+
+```bash
+ansible all -b -f 1 -m shell \
+  -a "DEBIAN_FRONTEND=noninteractive dpkg -i /tmp/kubernetes-cni_1.6.0-1.1_amd64.deb" \
+  -K
+```
+
+Когда похожая проблема начала проявляться для остальных Kubernetes-пакетов, я сделал локальный каталог с `.deb`:
+
+```bash
+ansible all -b -m file -a "path=/tmp/k8s-debs state=directory mode=0755" -K
+
+ansible all -b -m copy \
+  -a "src=tmp-debs/k8s/ dest=/tmp/k8s-debs/" \
+  -K
+
+ansible all -b -f 1 -m shell \
+  -a "DEBIAN_FRONTEND=noninteractive dpkg -i /tmp/k8s-debs/*.deb" \
+  -K
+```
+
+После прерванных `apt`-процессов я приводил пакетную базу в нормальное состояние:
+
+```bash
+ansible all -b -m shell -a "dpkg --configure -a || true; apt-get clean; rm -rf /var/cache/apt/archives/partial/*" -K
+```
+
+
+
+### Проблема с Calico CRD
+
+После успешного `kubeadm init` установка дошла до Calico и упала на применении CRD с ошибкой про слишком большую annotation:
+
+```text
+metadata.annotations: Too long: may not be more than 262144 bytes
+```
+
+Причина была в обычном client-side `kubectl apply`: он пытается сохранить большой исходный манифест в annotation `kubectl.kubernetes.io/last-applied-configuration`.
+
+Я исправил задачу установки Calico CRD и стал применять CRD через server-side apply:
+
+```yaml
+- name: Ставим CRD Calico operator
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    apply --server-side=true --force-conflicts
+    -f https://raw.githubusercontent.com/projectcalico/calico/{{ calico_version }}/manifests/operator-crds.yaml
+```
+
+После этого Calico установился, а Pod'ы `calico-system` перешли в `Running`.
+
+
+### Проблема с busybox ping
+
+Финальная проверка создавала Pod с `busybox`, но команда `ping` завершалась с ошибкой:
+
+```text
+ping: permission denied (are you root?)
+```
+
+При этом сам Pod создавался, получал IP и запускался на worker-ноде. Значит проблема была не в Calico, а в правах контейнера. Для ICMP нужен Linux capability `NET_RAW`.
+
+Поэтому проверку я перевел с простого `kubectl run` на Pod-манифест с `securityContext` (решение "позаимствовал со статьи Почему не работает ping внутри пода в Kubernetes?"):
+
+```yaml
+securityContext:
+  runAsUser: 0
+  allowPrivilegeEscalation: false
+  capabilities:
+    add:
+      - NET_RAW
+```
+
+После этого проверка `ping -c 3 8.8.8.8` из Pod'а стала корректной частью Ansible-проверки.
+
+
+
+### Итоговая проверка
+
+После исправлений кластер проверяется так:
+
+```bash
+kubectl --kubeconfig=/etc/kubernetes/admin.conf cluster-info
+kubectl --kubeconfig=/etc/kubernetes/admin.conf get nodes -o wide
+kubectl --kubeconfig=/etc/kubernetes/admin.conf get pods -A
+```
+
+Ожидаемая структура нод:
+
+```text
+master     Ready    control-plane
+worker-1   Ready    <none>
+worker-2   Ready    <none>
+```
+
+Для проверки выхода из Pod'а наружу используется Pod с образом `busybox:1.36`, командой `ping -c 3 8.8.8.8` и capability `NET_RAW`.
+
+### Соответствие условиям задания
+
+| Условие | Как выполнено |
+|---|---|
+| Кластер создан через `kubeadm` | На `master` выполняется `kubeadm init`, worker-ноды подключаются через `kubeadm join` |
+| Есть доступ через `kubectl` | Проверяется `cluster-info`, `get nodes`, `get pods -A` |
+| Используется CRI-O `1.28+` | На узлах установлен `cri-o 1.32.13` |
+| Используется CNI-плагин | Установлен Calico |
+| Можно выполнить ping `8.8.8.8` из `busybox` | Проверяется отдельным Pod'ом с `NET_RAW` |
+| Задание со звездочкой | Установка описана и автоматизирована через Ansible role/playbook |
+
+### Итог по заданию 6
+
+В итоге получился кластер из трех машин:
+
+```text
+master    — control-plane
+worker-1  — worker node
+worker-2  — worker node
+```
+
+Установка выполняется через Ansible playbook. Ручные действия понадобились только для обхода сетевой проблемы с загрузкой `.deb`-пакетов, и этот обход описан как часть реального хода работы.
+
+
+### Промежуточный итог
+
+К этому моменту в проекте подготовлена Ansible-роль для создания Kubernetes-кластера, добавлены playbook'и установки и проверки, а также описаны команды для запуска и проверки результата.
 
 [Наверх](#top)
+
