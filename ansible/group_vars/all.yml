@@ -1,0 +1,25 @@
+k8s_version: "v1.32"
+cri_o_version: "v1.32"
+calico_version: "v3.31.5"
+
+k8s_pod_network_cidr: "192.168.0.0/16"
+k8s_service_cidr: "10.96.0.0/12"
+k8s_cluster_name: "homework-k8s"
+k8s_apiserver_advertise_address: "{{ ansible_default_ipv4.address }}"
+
+k8s_cri_socket: "unix:///var/run/crio/crio.sock"
+
+k8s_cleanup_apt_cache: true
+k8s_min_root_free_mb: 1200
+k8s_min_var_free_mb: 800
+
+k8s_allow_workloads_on_master: false
+
+k8s_run_final_verify: true
+k8s_busybox_image: "busybox:1.36"
+k8s_egress_test_ip: "8.8.8.8"
+
+k8s_molecule_mode: false
+k8s_apply_runtime_kernel_changes: true
+k8s_manage_services: true
+k8s_skip_cluster_bootstrap: false
