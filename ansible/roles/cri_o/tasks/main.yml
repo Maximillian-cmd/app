@@ -1,0 +1,37 @@
+- name: Чекнем, что используется Debian система
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: "Роль cri_o поддерживает только Debian/Ubuntu"
+
+- name: Создадим папку для ключей apt
+  ansible.builtin.file:
+    path: "{{ cri_o_keyring_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Скачаем ключ репозитория CRI-O
+  ansible.builtin.get_url:
+    url: "{{ cri_o_repo_key_url }}"
+    dest: "{{ cri_o_key_path }}"
+    mode: "0644"
+
+- name: Добавим репозиторий CRI-O
+  ansible.builtin.apt_repository:
+    repo: "{{ cri_o_repo }}"
+    filename: "{{ cri_o_repo_filename }}"
+    state: present
+    update_cache: true
+
+- name: Установим CRI-O
+  ansible.builtin.apt:
+    name: "{{ cri_o_packages }}"
+    state: present
+    update_cache: true
+
+- name: Включим и запустим сервис CRI-O
+  ansible.builtin.systemd:
+    name: "{{ cri_o_service_name }}"
+    enabled: "{{ cri_o_service_enabled }}"
+    state: "{{ cri_o_service_state }}"
+  when: cri_o_manage_service

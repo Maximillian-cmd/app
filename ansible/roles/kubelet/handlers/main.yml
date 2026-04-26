@@ -1,0 +1,4 @@
+- name: Перезапустим kubelet
+  ansible.builtin.systemd:
+    name: "{{ kubelet_service_name }}"
+    state: restarted

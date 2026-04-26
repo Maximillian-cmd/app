@@ -1,0 +1,5 @@
+- name: Перезапустить CRI-O
+  ansible.builtin.systemd:
+    name: "{{ cri_o_service_name }}"
+    state: restarted
+  when: cri_o_manage_service | bool

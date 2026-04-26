@@ -1,0 +1,5 @@
+- name: Проверим kubeadm
+  hosts: all
+  become: true
+  roles:
+    - kubeadm

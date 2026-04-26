@@ -1,0 +1,35 @@
+- name: Проверим результат работы роли cri_o
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Соберем сведения об установленных пакетах
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Проверим, что пакет cri-o установлен
+      ansible.builtin.assert:
+        that:
+          - "'cri-o' in ansible_facts.packages"
+        fail_msg: "Пакет cri-o не установлен"
+
+    - name: Проверим, что файл репозитория CRI-O создан
+      ansible.builtin.stat:
+        path: /etc/apt/sources.list.d/cri-o.list
+      register: cri_o_repo_file
+
+    - name: Проверим наличие файла репозитория CRI-O
+      ansible.builtin.assert:
+        that:
+          - cri_o_repo_file.stat.exists
+        fail_msg: "Файл репозитория CRI-O не найден"
+
+    - name: Проверим, что ключ репозитория CRI-O скачан
+      ansible.builtin.stat:
+        path: /etc/apt/keyrings/cri-o-apt-keyring.asc
+      register: cri_o_key_file
+
+    - name: Проверим наличие ключа репозитория CRI-O
+      ansible.builtin.assert:
+        that:
+          - cri_o_key_file.stat.exists
+        fail_msg: "Ключ репозитория CRI-O не найден"

@@ -1,0 +1,7 @@
+- name: Проверим роль cri_o
+  hosts: all
+  become: true
+  vars:
+    cri_o_manage_service: false
+  roles:
+    - cri_o

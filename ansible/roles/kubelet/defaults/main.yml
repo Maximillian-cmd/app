@@ -1,0 +1,16 @@
+kubelet_version: "v1.32"
+
+kubelet_packages:
+  - kubelet
+
+kubelet_keyring_dir: /etc/apt/keyrings
+kubelet_key_path: "{{ kubelet_keyring_dir }}/kubernetes-apt-keyring.asc"
+
+kubelet_repo_key_url: "https://pkgs.k8s.io/core:/stable:/{{ kubelet_version }}/deb/Release.key"
+kubelet_repo: "deb [signed-by={{ kubelet_key_path }}] https://pkgs.k8s.io/core:/stable:/{{ kubelet_version }}/deb/ /"
+kubelet_repo_filename: "kubernetes"
+
+kubelet_service_name: "kubelet"
+kubelet_service_enabled: true
+kubelet_service_state: started
+kubelet_manage_service: false

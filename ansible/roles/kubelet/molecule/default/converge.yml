@@ -1,0 +1,7 @@
+- name: Проверим роль kubelet
+  hosts: all
+  become: true
+  vars:
+    kubelet_manage_service: false
+  roles:
+    - kubelet

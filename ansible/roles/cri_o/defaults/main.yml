@@ -1,0 +1,16 @@
+cri_o_version: "v1.32"
+
+cri_o_packages:
+  - cri-o
+
+cri_o_keyring_dir: /etc/apt/keyrings
+cri_o_key_path: "{{ cri_o_keyring_dir }}/cri-o-apt-keyring.asc"
+
+cri_o_repo_key_url: "https://download.opensuse.org/repositories/isv:/cri-o:/stable:/{{ cri_o_version }}/deb/Release.key"
+cri_o_repo: "deb [signed-by={{ cri_o_key_path }}] https://download.opensuse.org/repositories/isv:/cri-o:/stable:/{{ cri_o_version }}/deb/ /"
+cri_o_repo_filename: "cri-o"
+
+cri_o_service_name: "crio"
+cri_o_service_enabled: true
+cri_o_service_state: started
+cri_o_manage_service: true
