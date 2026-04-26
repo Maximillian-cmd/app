@@ -19,3 +19,27 @@
       - root_space.stdout_lines[1] | int >= k8s_min_root_free_mb | int
       - var_space.stdout_lines[1] | int >= k8s_min_var_free_mb | int
     fail_msg: "На машине мало места для установки Kubernetes."
+
+- name: Ставим базовые пакеты
+  ansible.builtin.apt:
+    name: "{{ k8s_prereq_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Настраиваем kernel-модули
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/k8s.conf
+    mode: "0644"
+    content: |
+      overlay
+      br_netfilter
+
+- name: Подгружаем kernel-модули
+  ansible.builtin.command: "modprobe {{ item }}"
+  loop:
+    - overlay
+    - br_netfilter
+  changed_when: false
+  failed_when: false
+  when: k8s_apply_runtime_kernel_changes | bool
