@@ -20,3 +20,31 @@
 - name: Печатаем Pod'ы
   ansible.builtin.debug:
     msg: "{{ pods_result.stdout_lines }}"
+
+- name: Удаляем старый тестовый Pod
+  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf delete pod k8s-egress-test --ignore-not-found=true
+  changed_when: false
+
+- name: Запускаем busybox с ping
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf run k8s-egress-test
+    --image={{ k8s_busybox_image }}
+    --restart=Never --command -- sh -c "ping -c 3 {{ k8s_egress_test_ip }}"
+  changed_when: true
+
+- name: Ждем завершения busybox
+  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf wait --for=jsonpath='{.status.phase}'=Succeeded pod/k8s-egress-test --timeout=180s
+  changed_when: false
+
+- name: Читаем логи ping
+  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf logs k8s-egress-test
+  register: ping_logs
+  changed_when: false
+
+- name: Печатаем логи ping
+  ansible.builtin.debug:
+    msg: "{{ ping_logs.stdout_lines }}"
+
+- name: Удаляем тестовый Pod
+  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf delete pod k8s-egress-test --ignore-not-found=true
+  changed_when: false
