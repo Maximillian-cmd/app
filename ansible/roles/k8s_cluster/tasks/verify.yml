@@ -1,50 +1,124 @@
 - name: Ждем Ready для всех нод
-  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf wait --for=condition=Ready nodes --all --timeout=300s
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    wait --for=condition=Ready nodes --all --timeout=300s
   changed_when: false
   failed_when: false
 
 - name: Показываем ноды
   ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf get nodes -o wide
-  register: nodes_result
+  register: k8s_nodes_result
   changed_when: false
 
 - name: Печатаем ноды
   ansible.builtin.debug:
-    msg: "{{ nodes_result.stdout_lines }}"
+    msg: "{{ k8s_nodes_result.stdout_lines }}"
 
 - name: Показываем Pod'ы
   ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf get pods -A
-  register: pods_result
+  register: k8s_pods_result
   changed_when: false
 
 - name: Печатаем Pod'ы
   ansible.builtin.debug:
-    msg: "{{ pods_result.stdout_lines }}"
+    msg: "{{ k8s_pods_result.stdout_lines }}"
 
 - name: Удаляем старый тестовый Pod
-  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf delete pod k8s-egress-test --ignore-not-found=true
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    delete pod k8s-egress-test --ignore-not-found=true
   changed_when: false
 
-- name: Запускаем busybox с ping
+- name: Пишем Pod для проверки egress
+  ansible.builtin.copy:
+    dest: /tmp/k8s-egress-test.yaml
+    mode: "0600"
+    content: |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: k8s-egress-test
+      spec:
+        restartPolicy: Never
+        containers:
+          - name: k8s-egress-test
+            image: {{ k8s_busybox_image }}
+            command:
+              - sh
+              - -c
+              - timeout 30 ping -c 3 {{ k8s_egress_test_ip }}
+            securityContext:
+              runAsUser: 0
+              allowPrivilegeEscalation: false
+              capabilities:
+                add:
+                  - NET_RAW
+
+- name: Запускаем Pod для проверки egress
   ansible.builtin.command: >-
-    kubectl --kubeconfig=/etc/kubernetes/admin.conf run k8s-egress-test
-    --image={{ k8s_busybox_image }}
-    --restart=Never --command -- sh -c "ping -c 3 {{ k8s_egress_test_ip }}"
-  changed_when: true
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    apply -f /tmp/k8s-egress-test.yaml
+  register: k8s_busybox_apply
+  changed_when: >
+    'created' in k8s_busybox_apply.stdout
+    or 'configured' in k8s_busybox_apply.stdout
 
 - name: Ждем завершения busybox
-  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf wait --for=jsonpath='{.status.phase}'=Succeeded pod/k8s-egress-test --timeout=180s
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    wait --for=jsonpath='{.status.phase}'=Succeeded
+    pod/k8s-egress-test
+    --timeout=90s
+  register: k8s_busybox_wait
   changed_when: false
+  failed_when: false
+
+- name: Читаем статус busybox
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    get pod k8s-egress-test -o wide
+  register: k8s_busybox_status
+  changed_when: false
+  failed_when: false
+
+- name: Печатаем статус busybox
+  ansible.builtin.debug:
+    msg: "{{ k8s_busybox_status.stdout_lines | default([]) }}"
+
+- name: Читаем describe busybox
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    describe pod k8s-egress-test
+  register: k8s_busybox_describe
+  changed_when: false
+  failed_when: false
+  when: k8s_busybox_wait.rc != 0
+
+- name: Печатаем describe busybox при ошибке
+  ansible.builtin.debug:
+    msg: "{{ k8s_busybox_describe.stdout_lines | default([]) }}"
+  when: k8s_busybox_wait.rc != 0
 
 - name: Читаем логи ping
-  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf logs k8s-egress-test
-  register: ping_logs
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    logs k8s-egress-test
+  register: k8s_ping_logs
   changed_when: false
+  failed_when: false
 
 - name: Печатаем логи ping
   ansible.builtin.debug:
-    msg: "{{ ping_logs.stdout_lines }}"
+    msg: "{{ k8s_ping_logs.stdout_lines | default([]) }}"
+
+- name: Проверяем, что busybox завершился успешно
+  ansible.builtin.assert:
+    that:
+      - k8s_busybox_wait.rc == 0
+    fail_msg: "busybox не смог успешно выполнить ping {{ k8s_egress_test_ip }}. Смотри статус, describe и logs выше."
 
 - name: Удаляем тестовый Pod
-  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf delete pod k8s-egress-test --ignore-not-found=true
-  changed_when: false
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    delete pod k8s-egress-test --ignore-not-found=true
+  changed_when: true
