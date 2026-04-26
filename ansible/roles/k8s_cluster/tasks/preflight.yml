@@ -1,0 +1,21 @@
+- name: Проверяем тип ОС
+  ansible.builtin.assert:
+    that: ansible_facts['os_family'] == 'Debian'
+    fail_msg: "Нужен Debian/Ubuntu. Для другой ОС надо менять пакетный менеджер."
+
+- name: Проверяем место в /
+  ansible.builtin.command: df -Pm / --output=avail
+  register: root_space
+  changed_when: false
+
+- name: Проверяем место в /var
+  ansible.builtin.command: df -Pm /var --output=avail
+  register: var_space
+  changed_when: false
+
+- name: Проверяем минимальное свободное место
+  ansible.builtin.assert:
+    that:
+      - root_space.stdout_lines[1] | int >= k8s_min_root_free_mb | int
+      - var_space.stdout_lines[1] | int >= k8s_min_var_free_mb | int
+    fail_msg: "На машине мало места для установки Kubernetes."

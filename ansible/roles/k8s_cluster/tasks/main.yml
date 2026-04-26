@@ -8,3 +8,6 @@
       - "5) На master запускаем kubeadm init и ставим Calico."
       - "6) Подключаем worker-ноды через kubeadm join."
       - "7) Проверяем кластер и ping {{ k8s_egress_test_ip }} из busybox."
+
+- name: Подготовка ОС
+  ansible.builtin.import_tasks: preflight.yml
