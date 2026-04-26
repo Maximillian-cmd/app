@@ -1,0 +1,35 @@
+- name: Проверим результат работы роли kubelet
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Соберем сведения об установленных пакетах
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Проверим, что пакет kubelet установлен
+      ansible.builtin.assert:
+        that:
+          - "'kubelet' in ansible_facts.packages"
+        fail_msg: "Пакет kubelet не установлен"
+
+    - name: Проверим, что файл репозитория Kubernetes создан
+      ansible.builtin.stat:
+        path: /etc/apt/sources.list.d/kubernetes.list
+      register: kubelet_repo_file
+
+    - name: Проверим наличие файла репозитория Kubernetes
+      ansible.builtin.assert:
+        that:
+          - kubelet_repo_file.stat.exists
+        fail_msg: "Файл репозитория Kubernetes не найден"
+
+    - name: Проверим, что ключ репозитория Kubernetes скачан
+      ansible.builtin.stat:
+        path: /etc/apt/keyrings/kubernetes-apt-keyring.asc
+      register: kubelet_key_file
+
+    - name: Проверим наличие ключа репозитория Kubernetes
+      ansible.builtin.assert:
+        that:
+          - kubelet_key_file.stat.exists
+        fail_msg: "Ключ репозитория Kubernetes не найден"

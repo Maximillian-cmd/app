@@ -1,0 +1,11 @@
+kubeadm_version: "v1.32"
+
+kubeadm_packages:
+  - kubeadm
+
+kubeadm_keyring_dir: /etc/apt/keyrings
+kubeadm_key_path: "{{ kubeadm_keyring_dir }}/kubernetes-apt-keyring.asc"
+
+kubeadm_repo_key_url: "https://pkgs.k8s.io/core:/stable:/{{ kubeadm_version }}/deb/Release.key"
+kubeadm_repo: "deb [signed-by={{ kubeadm_key_path }}] https://pkgs.k8s.io/core:/stable:/{{ kubeadm_version }}/deb/ /"
+kubeadm_repo_filename: "kubernetes"

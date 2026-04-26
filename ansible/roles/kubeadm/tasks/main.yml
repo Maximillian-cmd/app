@@ -1,0 +1,30 @@
+- name: Проверим, что используется Debian система
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: "Роль kubeadm поддерживает только Debian/Ubuntu"
+
+- name: Создадим папку для ключей apt
+  ansible.builtin.file:
+    path: "{{ kubeadm_keyring_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Скачаем ключ репозитория Kubernetes
+  ansible.builtin.get_url:
+    url: "{{ kubeadm_repo_key_url }}"
+    dest: "{{ kubeadm_key_path }}"
+    mode: "0644"
+
+- name: Добавим репозиторий Kubernetes
+  ansible.builtin.apt_repository:
+    repo: "{{ kubeadm_repo }}"
+    filename: "{{ kubeadm_repo_filename }}"
+    state: present
+    update_cache: true
+
+- name: Установим kubeadm
+  ansible.builtin.apt:
+    name: "{{ kubeadm_packages }}"
+    state: present
+    update_cache: true

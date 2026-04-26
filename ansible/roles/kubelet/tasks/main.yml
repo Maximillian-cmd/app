@@ -1,0 +1,37 @@
+- name: Проверим, что используется Debian система
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: "Роль kubelet поддерживает только Debian/Ubuntu"
+
+- name: Создадим папку для ключей apt
+  ansible.builtin.file:
+    path: "{{ kubelet_keyring_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Скачаем ключ репозитория Kubernetes
+  ansible.builtin.get_url:
+    url: "{{ kubelet_repo_key_url }}"
+    dest: "{{ kubelet_key_path }}"
+    mode: "0644"
+
+- name: Добавим репозиторий Kubernetes
+  ansible.builtin.apt_repository:
+    repo: "{{ kubelet_repo }}"
+    filename: "{{ kubelet_repo_filename }}"
+    state: present
+    update_cache: true
+
+- name: Установим kubelet
+  ansible.builtin.apt:
+    name: "{{ kubelet_packages }}"
+    state: present
+    update_cache: true
+
+- name: Включим и запустим сервис kubelet
+  ansible.builtin.systemd:
+    name: "{{ kubelet_service_name }}"
+    enabled: "{{ kubelet_service_enabled }}"
+    state: "{{ kubelet_service_state }}"
+  when: kubelet_manage_service
