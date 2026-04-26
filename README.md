@@ -13,6 +13,7 @@
 - [Обо мне](#about)
 - [Домашнее задание 1](#hw1)
 - [Домашнее задание 5 — Ansible](#hw5)
+- [Домашнее задание 6 — Kubernetes-кластер](#hw6)
 - [Этапы выполнения работы](#steps)
 - [Структура Ansible-проекта](#structure)
 - [Playbook](#playbook)
@@ -485,5 +486,116 @@ ansible/
 - протестировал роли через Molecule.
 
 В результате получился Ansible-проект для автоматизированной подготовки узлов Kubernetes.
+
+[Наверх](#top)
+---
+
+<a id="hw6"></a>
+
+## Домашнее задание 6 — Kubernetes-кластер
+
+В этом задании нужно было организовать Kubernetes-кластер с помощью `kubeadm` и `kubectl` на базе `CRI-O` версии `1.28+`, а также подключить CNI-плагин `Calico`.
+
+Дополнительная часть со звездочкой — сделать установку через Ansible playbook. Я выбрал именно этот вариант, потому что так все этапы можно повторить одной командой, а не выполнять вручную на каждой машине.
+
+### Состав кластера
+
+| Узел | Группа Ansible | Роль в Kubernetes | IP |
+|---|---|---|---|
+| `master` | `masters` | control-plane | `10.184.0.125` |
+| `worker-1` | `workers` | worker node | `10.184.0.103` |
+| `worker-2` | `workers` | worker node | `10.184.0.126` |
+
+Схема получилась такая:
+
+```text
+                       kubectl
+                          |
+                          v
+             +--------------------------+
+             | master / control-plane   |
+             | kube-apiserver           |
+             | etcd                     |
+             | kube-scheduler           |
+             | controller-manager       |
+             | kubelet                  |
+             | CRI-O                    |
+             +--------------------------+
+                    |              |
+                    v              v
+        +----------------+    +----------------+
+        | worker-1       |    | worker-2       |
+        | kubelet        |    | kubelet        |
+        | CRI-O          |    | CRI-O          |
+        | workload Pods  |    | workload Pods  |
+        +----------------+    +----------------+
+```
+
+Это не single-node кластер: control-plane находится на `master`, а workload должен запускаться на `worker-1` и `worker-2`.
+
+[Наверх](#top)
+---
+
+<a id="hw6-ansible"></a>
+
+### Что добавлено для задания 6
+
+Для новой работы я добавил отдельную роль:
+
+```text
+ansible/roles/k8s_cluster/
+```
+
+Также добавлены playbook'и:
+
+```text
+ansible/playbooks/install_k8s_cluster.yml
+ansible/playbooks/check_k8s_cluster.yml
+```
+
+и общие переменные:
+
+```text
+ansible/group_vars/all.yml
+```
+
+Основные настройки:
+
+```yaml
+k8s_version: "v1.32"
+cri_o_version: "v1.32"
+calico_version: "v3.31.5"
+
+k8s_pod_network_cidr: "192.168.0.0/16"
+k8s_service_cidr: "10.96.0.0/12"
+k8s_cluster_name: "homework-k8s"
+k8s_cri_socket: "unix:///var/run/crio/crio.sock"
+```
+
+`CRI-O` используется версии `v1.32`, то есть условие `1.28+` выполняется.
+
+### Этапы работы роли `k8s_cluster`
+
+Роль делает следующие шаги:
+
+1. Проверяет ОС, свободное место, swap и базовые требования.
+2. Готовит kernel-модули и sysctl-настройки.
+3. Добавляет репозитории Kubernetes и CRI-O.
+4. Устанавливает `cri-o`, `kubelet`, `kubeadm`, `kubectl`.
+5. На `master` выполняет `kubeadm init`.
+6. Устанавливает Calico как CNI.
+7. Подключает `worker-1` и `worker-2` через `kubeadm join`.
+8. Проверяет `kubectl get nodes`, `kubectl get pods -A` и ping наружу из Pod'а.
+
+### Проверка через Molecule
+
+Перед запуском на настоящих машинах я проверил роль через Molecule:
+
+```bash
+cd ansible/roles/k8s_cluster
+molecule test
+```
+
+В Molecule не запускается настоящий `kubeadm init`, потому что Docker-контейнеры не являются полноценными ВМ для control-plane. Там проверяются подготовительные шаги роли, установка пакетов, создание файлов и идемпотентность.
 
 [Наверх](#top)
