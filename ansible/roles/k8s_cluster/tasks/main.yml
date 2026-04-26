@@ -26,3 +26,9 @@
   when:
     - not (k8s_skip_cluster_bootstrap | bool)
     - inventory_hostname == (groups.get('masters', []) | first | default(''))
+
+- name: Установка Calico
+  ansible.builtin.import_tasks: calico.yml
+  when:
+    - not (k8s_skip_cluster_bootstrap | bool)
+    - inventory_hostname == (groups.get('masters', []) | first | default(''))
