@@ -31,3 +31,41 @@
     {% if k8s_kubeadm_ignore_preflight_errors | length > 0 %}--ignore-preflight-errors={{ k8s_kubeadm_ignore_preflight_errors }}{% endif %}
   changed_when: true
   when: not admin_conf.stat.exists
+
+- name: Узнаем домашнюю папку пользователя
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ansible_user | default(ansible_user_id) }}"
+
+- name: Создаем .kube
+  ansible.builtin.file:
+    path: "{{ getent_passwd[ansible_user | default(ansible_user_id)][4] }}/.kube"
+    state: directory
+    owner: "{{ ansible_user | default(ansible_user_id) }}"
+    group: "{{ ansible_user | default(ansible_user_id) }}"
+    mode: "0700"
+
+- name: Копируем kubeconfig
+  ansible.builtin.copy:
+    src: /etc/kubernetes/admin.conf
+    dest: "{{ getent_passwd[ansible_user | default(ansible_user_id)][4] }}/.kube/config"
+    remote_src: true
+    owner: "{{ ansible_user | default(ansible_user_id) }}"
+    group: "{{ ansible_user | default(ansible_user_id) }}"
+    mode: "0600"
+
+- name: Создаем join-команду
+  ansible.builtin.command: kubeadm token create --print-join-command
+  register: join_command_raw
+  changed_when: false
+
+- name: Сохраняем join-команду
+  ansible.builtin.set_fact:
+    k8s_join_command: "{{ join_command_raw.stdout }} --cri-socket {{ k8s_cri_socket }}"
+
+- name: Разрешаем запуск workload на master
+  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf taint nodes --all node-role.kubernetes.io/control-plane-
+  register: untaint_master
+  changed_when: "'untainted' in untaint_master.stdout"
+  failed_when: false
+  when: k8s_allow_workloads_on_master | bool
