@@ -11,3 +11,6 @@
 
 - name: Подготовка ОС
   ansible.builtin.import_tasks: preflight.yml
+
+- name: Репозитории
+  ansible.builtin.import_tasks: repositories.yml
