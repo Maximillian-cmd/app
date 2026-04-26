@@ -1,0 +1,10 @@
+- name: План установки Kubernetes
+  ansible.builtin.debug:
+    msg:
+      - "1) Проверяем ОС, место и swap."
+      - "2) Готовим sysctl и kernel-модули."
+      - "3) Добавляем репозитории CRI-O и Kubernetes."
+      - "4) Ставим CRI-O, kubelet, kubeadm и kubectl."
+      - "5) На master запускаем kubeadm init и ставим Calico."
+      - "6) Подключаем worker-ноды через kubeadm join."
+      - "7) Проверяем кластер и ping {{ k8s_egress_test_ip }} из busybox."
