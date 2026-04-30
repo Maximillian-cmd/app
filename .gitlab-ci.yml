@@ -25,12 +25,34 @@ variables:
     description: "Только для ручного деплоя: целевое окружение."
 
 stages:
+  - mirror
   - lint
   - build
   - publish
   - deploy
   - security
   - release
+
+
+mirror-to-github:
+  image: docker:git
+  stage: mirror
+  script:
+    - |
+      if [ -z "$GITHUB_REPO" ] || [ -z "$GITHUB_USERNAME" ] || [ -z "$GITHUB_TOKEN" ]; then
+        echo "ERROR: Переменные GITHUB_REPO, GITHUB_USERNAME, GITHUB_TOKEN не заданы. Зеркалирование пропущено."
+        exit 1
+      fi
+    - GITHUB_URL="https://$GITHUB_USERNAME:$GITHUB_TOKEN@github.com/$GITHUB_REPO.git"
+    - git remote add github "$GITHUB_URL"
+    - git push --mirror github
+  rules:
+    - if: '$DEPLOY_ONLY == "true"'
+      when: never
+    - if: '$CI_COMMIT_TAG =~ /^v.*/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
+  allow_failure: true
+
 
 ruff:
   extends: .python-poetry-job
