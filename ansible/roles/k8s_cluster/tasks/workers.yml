@@ -1,0 +1,15 @@
+- name: Проверяем подключение worker-ноды
+  ansible.builtin.stat:
+    path: /etc/kubernetes/kubelet.conf
+  register: worker_kubelet_conf
+
+- name: Проверяем наличие join-команды
+  ansible.builtin.assert:
+    that: hostvars[groups['masters'][0]].k8s_join_command is defined
+    fail_msg: "На master нет join-команды. Проверь kubeadm init."
+  when: not worker_kubelet_conf.stat.exists
+
+- name: Подключаем worker-ноду
+  ansible.builtin.command: "{{ hostvars[groups['masters'][0]].k8s_join_command }}"
+  changed_when: true
+  when: not worker_kubelet_conf.stat.exists

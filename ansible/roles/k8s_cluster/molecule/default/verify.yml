@@ -1,0 +1,52 @@
+- name: Проверяем подготовку нод
+  hosts: k8s_cluster
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Собираем установленные пакеты
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Проверяем пакеты
+      ansible.builtin.assert:
+        that:
+          - "'cri-o' in ansible_facts.packages"
+          - "'kubelet' in ansible_facts.packages"
+          - "'kubeadm' in ansible_facts.packages"
+          - "'kubectl' in ansible_facts.packages"
+
+    - name: Проверяем системные файлы
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/apt/sources.list.d/kubernetes.list
+        - /etc/apt/sources.list.d/cri-o.list
+        - /etc/apt/keyrings/kubernetes-apt-keyring.asc
+        - /etc/apt/keyrings/cri-o-apt-keyring.asc
+        - /etc/sysctl.d/99-kubernetes-cri.conf
+        - /etc/modules-load.d/k8s.conf
+        - /etc/crio/crio.conf.d/99-kubernetes.conf
+      register: checked_files
+
+    - name: Файлы должны существовать
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+      loop: "{{ checked_files.results }}"
+
+- name: Проверяем, что kubeadm init не запускался
+  hosts: masters
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Проверяем admin.conf
+      ansible.builtin.stat:
+        path: /etc/kubernetes/admin.conf
+      register: admin_conf
+
+    - name: admin.conf не должен появиться в Molecule
+      ansible.builtin.assert:
+        that:
+          - not admin_conf.stat.exists

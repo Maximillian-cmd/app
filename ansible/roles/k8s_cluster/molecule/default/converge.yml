@@ -1,0 +1,15 @@
+- name: Проверяем роль k8s_cluster через molicule
+  hosts: k8s_cluster
+  become: true
+  gather_facts: true
+  vars:
+    k8s_molecule_mode: true
+    k8s_apply_runtime_kernel_changes: false
+    k8s_manage_services: false
+    k8s_skip_cluster_bootstrap: true
+    k8s_run_final_verify: false
+    k8s_cleanup_apt_cache: true
+    k8s_min_root_free_mb: 300
+    k8s_min_var_free_mb: 300
+  roles:
+    - role: k8s_cluster
