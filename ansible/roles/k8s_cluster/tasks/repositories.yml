@@ -1,0 +1,31 @@
+- name: Создаем папку для ключей apt
+  ansible.builtin.file:
+    path: "{{ k8s_keyring_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Скачиваем ключ Kubernetes
+  ansible.builtin.get_url:
+    url: "{{ k8s_repo_key_url }}"
+    dest: "{{ k8s_repo_key_path }}"
+    mode: "0644"
+
+- name: Добавляем репозиторий Kubernetes
+  ansible.builtin.apt_repository:
+    repo: "{{ k8s_repo }}"
+    filename: "{{ k8s_repo_filename }}"
+    state: present
+    update_cache: false
+
+- name: Скачиваем ключ CRI-O
+  ansible.builtin.get_url:
+    url: "{{ cri_o_repo_key_url }}"
+    dest: "{{ cri_o_key_path }}"
+    mode: "0644"
+
+- name: Добавляем репозиторий CRI-O
+  ansible.builtin.apt_repository:
+    repo: "{{ cri_o_repo }}"
+    filename: "{{ cri_o_repo_filename }}"
+    state: present
+    update_cache: true

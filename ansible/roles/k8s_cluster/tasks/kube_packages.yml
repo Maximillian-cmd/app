@@ -1,0 +1,23 @@
+- name: Устанавливаем Kubernetes-пакеты
+  ansible.builtin.apt:
+    name: "{{ k8s_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Фиксируем версии пакетов
+  ansible.builtin.command: apt-mark hold kubelet kubeadm kubectl cri-o
+  changed_when: false
+  when: k8s_hold_packages | bool
+
+- name: Включаем kubelet
+  ansible.builtin.systemd:
+    name: kubelet
+    enabled: true
+    state: started
+  when: k8s_manage_services | bool
+
+- name: Чистим apt-cache
+  ansible.builtin.command: apt-get clean
+  changed_when: false
+  when: k8s_cleanup_apt_cache | bool

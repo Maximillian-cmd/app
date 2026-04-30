@@ -1,0 +1,102 @@
+- name: Ставим CRD Calico operator
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    apply --server-side=true --force-conflicts
+    -f https://raw.githubusercontent.com/projectcalico/calico/{{ calico_version }}/manifests/operator-crds.yaml
+  register: calico_crds
+  changed_when: >
+    'created' in calico_crds.stdout
+    or 'configured' in calico_crds.stdout
+    or 'serverside-applied' in calico_crds.stdout
+
+- name: Ждем CRD Installation
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    wait --for=condition=Established
+    crd/installations.operator.tigera.io
+    --timeout=120s
+  changed_when: false
+
+- name: Ставим Tigera operator
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    apply -f https://raw.githubusercontent.com/projectcalico/calico/{{ calico_version }}/manifests/tigera-operator.yaml
+  register: calico_operator
+  changed_when: >
+    'created' in calico_operator.stdout
+    or 'configured' in calico_operator.stdout
+
+- name: Пишем Calico custom resources
+  ansible.builtin.copy:
+    dest: "{{ k8s_calico_custom_resources_path }}"
+    mode: "0600"
+    content: |
+      apiVersion: operator.tigera.io/v1
+      kind: Installation
+      metadata:
+        name: default
+      spec:
+        calicoNetwork:
+          ipPools:
+            - blockSize: 26
+              cidr: {{ k8s_pod_network_cidr }}
+              encapsulation: VXLANCrossSubnet
+              natOutgoing: Enabled
+              nodeSelector: all()
+
+- name: Применяем Calico custom resources
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    apply -f {{ k8s_calico_custom_resources_path }}
+  register: calico_resources
+  changed_when: >
+    'created' in calico_resources.stdout
+    or 'configured' in calico_resources.stdout
+
+- name: Ждем Tigera operator
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    -n tigera-operator
+    wait deployment/tigera-operator
+    --for=condition=Available
+    --timeout=180s
+  register: calico_operator_wait
+  changed_when: false
+  retries: 5
+  delay: 15
+  until: calico_operator_wait.rc == 0
+
+- name: Ждем Calico
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    wait tigerastatus/calico
+    --for=condition=Available
+    --timeout=300s
+  register: calico_status_wait
+  changed_when: false
+  retries: 10
+  delay: 30
+  until: calico_status_wait.rc == 0
+
+- name: Показываем Pod'ы Tigera operator
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    get pods -n tigera-operator -o wide
+  register: calico_operator_pods
+  changed_when: false
+
+- name: Печатаем Pod'ы Tigera operator
+  ansible.builtin.debug:
+    msg: "{{ calico_operator_pods.stdout_lines }}"
+
+- name: Показываем Pod'ы Calico
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    get pods -n calico-system -o wide
+  register: calico_system_pods
+  changed_when: false
+  failed_when: false
+
+- name: Печатаем Pod'ы Calico
+  ansible.builtin.debug:
+    msg: "{{ calico_system_pods.stdout_lines | default([]) }}"
