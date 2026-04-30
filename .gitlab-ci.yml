@@ -37,6 +37,8 @@ stages:
 mirror-to-github:
   image: docker:git
   stage: mirror
+  tags:
+    - mirror
   script:
     - |
       if [ -z "$GITHUB_REPO" ] || [ -z "$GITHUB_USERNAME" ] || [ -z "$GITHUB_TOKEN" ]; then
