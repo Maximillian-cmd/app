@@ -14,6 +14,7 @@
 - [Домашнее задание 1](#hw1)
 - [Домашнее задание 5 — Ansible](#hw5)
 - [Домашнее задание 6 — Kubernetes-кластер](#hw6)
+- [Домашнее задание 7 — Развертывание приложения в Kubernetes](#hw7)
 - [Этапы выполнения работы](#steps)
 - [Структура Ansible-проекта](#structure)
 - [Playbook](#playbook)
@@ -1083,3 +1084,49 @@ worker-2  — worker node
 
 [Наверх](#top)
 
+
+---
+
+<a id="hw7"></a>
+
+## Домашнее задание 7 — Развертывание приложения в Kubernetes
+
+В этом этапе приложение разворачивается в Kubernetes-кластере из трех ВМ:
+
+| Машина | IP | Роль |
+|---|---:|---|
+| `master` | `10.184.0.125` | control-plane |
+| `worker-1` | `10.184.0.103` | worker |
+| `worker-2` | `10.184.0.126` | worker |
+
+На прошлом этапе кластер был собран с Calico. Для этого задания bootstrap переключен на Cilium: он используется как CNI, Ingress Controller, kube-proxy replacement и механизм выдачи внешнего LoadBalancer IP. `calico.yml` оставлен в репозитории как предыдущий этап, а основной сценарий теперь импортирует `cilium.yml`.
+
+Схема доступа:
+
+```text
+client -> HTTPS currency.local -> Cilium Ingress / 10.184.0.240
+       -> Service currency-app -> Deployment currency-app
+       -> Service redis -> StatefulSet redis + PVC
+```
+
+Что добавлено:
+
+- Redis переведен с `Pod` на `StatefulSet` с `PVC`.
+- Приложение запущено как `Deployment` в 2 репликах.
+- Для приложения и Redis добавлены `ClusterIP Service`.
+- Добавлены probes, resource limits, rolling update и `PodDisruptionBudget`.
+- Добавлен Cilium `Ingress` с HTTPS через secret `currency-tls`.
+- Добавлены `CiliumLoadBalancerIPPool` и `CiliumL2AnnouncementPolicy` для внешнего IP `10.184.0.240`.
+
+Проверка:
+
+```bash
+kubectl -n currency get pods -o wide
+kubectl -n currency get svc
+kubectl -n currency get ingress
+curl -k --resolve currency.local:443:10.184.0.240 https://currency.local/health
+```
+
+Подробные команды установки и проверки находятся в `k8s/k8s_README.md`.
+
+[Наверх](#top)
