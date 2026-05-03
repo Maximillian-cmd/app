@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: currency-app-config
+  namespace: currency
+  labels:
+    app: currency-app
+data:
+  REDIS_URL: redis://redis:6379
+  REDIS_CACHE_TTL: "3600"
