@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - pvc-redis.yaml
+  - redis-service.yaml
+  - redis-statefulset.yaml
+  - app-config.yaml
+  - app-deployment.yaml
+  - app-service.yaml
+  - app-pdb.yaml
+  - cilium-lb-pool.yaml
+  - cilium-l2-policy.yaml
+  - ingress.yaml
