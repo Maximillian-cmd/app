@@ -28,6 +28,7 @@
 - name: Запускаем kubeadm init
   ansible.builtin.command: >-
     kubeadm init --config {{ k8s_kubeadm_config_path }}
+    {% if k8s_skip_kube_proxy | bool %}--skip-phases=addon/kube-proxy{% endif %}
     {% if k8s_kubeadm_ignore_preflight_errors | length > 0 %}--ignore-preflight-errors={{ k8s_kubeadm_ignore_preflight_errors }}{% endif %}
   changed_when: true
   when: not admin_conf.stat.exists

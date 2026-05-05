@@ -1,6 +1,11 @@
 k8s_version: "v1.32"
 cri_o_version: "v1.32"
 calico_version: "v3.31.5"
+cilium_version: "1.19.3"
+cilium_cli_version: "v0.19.2"
+cilium_cli_arch: "amd64"
+cilium_ingress_loadbalancer_mode: "dedicated"
+cilium_l2_announcements_enabled: true
 
 k8s_pod_network_cidr: "192.168.0.0/16"
 k8s_service_cidr: "10.96.0.0/12"
@@ -42,6 +47,7 @@ k8s_min_var_free_mb: 800
 k8s_manage_services: true
 k8s_apply_runtime_kernel_changes: true
 k8s_skip_cluster_bootstrap: false
+k8s_skip_kube_proxy: true
 k8s_molecule_mode: false
 
 k8s_allow_workloads_on_master: false

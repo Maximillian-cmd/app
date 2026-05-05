@@ -14,6 +14,7 @@
 - [Домашнее задание 1](#hw1)
 - [Домашнее задание 5 — Ansible](#hw5)
 - [Домашнее задание 6 — Kubernetes-кластер](#hw6)
+- [Домашнее задание 7 — Развертывание приложения в Kubernetes](#hw7)
 - [Этапы выполнения работы](#steps)
 - [Структура Ansible-проекта](#structure)
 - [Playbook](#playbook)
@@ -1083,3 +1084,197 @@ worker-2  — worker node
 
 [Наверх](#top)
 
+
+---
+
+<a id="hw7"></a>
+
+## Домашнее задание 7 — Развертывание приложения в Kubernetes
+
+В этом этапе приложение разворачивается в Kubernetes-кластере из трех ВМ:
+
+| Машина | IP | Роль |
+|---|---:|---|
+| `master` | `10.184.0.125` | control-plane |
+| `worker-1` | `10.184.0.103` | worker |
+| `worker-2` | `10.184.0.126` | worker |
+
+На прошлом этапе кластер был собран с Calico. Для этого задания bootstrap переключен на Cilium: он используется как CNI, Ingress Controller, kube-proxy replacement и механизм выдачи внешнего LoadBalancer IP. `calico.yml` оставлен в репозитории как предыдущий этап, а основной сценарий теперь импортирует `cilium.yml`.
+
+Для этого кластера Cilium был переведен в `native routing mode`, потому что все ВМ находятся в одной сети `10.184.0.0/24`. Такой режим оказался проще и надежнее для межнодового pod-to-pod трафика, DNS, ClusterIP Service и Ingress.
+
+Схема доступа:
+
+```text
+                         External client
+                               |
+                               | HTTPS / HTTP
+                               v
+        +------------------------------------------------+
+        | Cilium Ingress / LoadBalancer IP 10.184.0.241 |
+        | Host: currency.local                          |
+        +------------------------------------------------+
+                               |
+                               v
+        +------------------------------------------------+
+        | Service/currency-app                          |
+        | type: ClusterIP, port: 80 -> targetPort: 8000 |
+        +------------------------------------------------+
+                               |
+                               v
+        +------------------------------------------------+
+        | Deployment/currency-app                       |
+        | replicas: 2, readiness/liveness probes        |
+        +------------------------------------------------+
+                               |
+                               v
+        +------------------------------------------------+
+        | Service/redis                                 |
+        | type: ClusterIP, port: 6379                   |
+        +------------------------------------------------+
+                               |
+                               v
+        +------------------------------------------------+
+        | StatefulSet/redis                             |
+        | PVC redis-data-pvc -> PV redis-data-pv        |
+        +------------------------------------------------+
+```
+
+Что добавлено:
+
+- Redis переведен с `Pod` на `StatefulSet` с `PVC`.
+- Для Redis добавлен `Service/redis` и статический `PersistentVolume`.
+- Приложение запущено как `Deployment` в 2 репликах.
+- Для приложения добавлены `ConfigMap`, `ClusterIP Service`, probes, resource limits, rolling update и `PodDisruptionBudget`.
+- Добавлен Cilium `Ingress` с HTTPS через secret `currency-tls`.
+- Добавлены `CiliumLoadBalancerIPPool` и `CiliumL2AnnouncementPolicy` для внешнего IP `10.184.0.241`.
+- Cilium настроен в режиме `kube-proxy replacement`.
+- Для стабильной работы pod-сети Cilium переведен с tunnel routing на native routing.
+
+### Проверка работы приложения
+
+Основная проверка внешнего доступа:
+
+```bash
+curl -k --resolve currency.local:443:10.184.0.241 https://currency.local/health
+```
+
+Ожидаемый результат — `HTTP 200` и JSON-ответ приложения.
+
+Проверка HTTP с переходом на HTTPS:
+
+```bash
+curl -k -L --resolve currency.local:80:10.184.0.241 --resolve currency.local:443:10.184.0.241 http://currency.local/health
+```
+
+Проверка внутри кластера через `Service/currency-app`:
+
+```bash
+ansible masters -b -m shell -a 'kubectl --kubeconfig=/etc/kubernetes/admin.conf -n currency run curl-test --image=curlimages/curl:8.7.1 --restart=Never --rm -i -- curl -s --max-time 10 http://currency-app/health' -K
+```
+
+Проверка Cilium routing mode:
+
+```bash
+ansible masters -b -m shell -a 'cilium --kubeconfig /etc/kubernetes/admin.conf config view | grep -E "routing-mode|auto-direct-node-routes|kube-proxy-replacement"' -K
+```
+
+Ожидаемо:
+
+```text
+auto-direct-node-routes   true
+kube-proxy-replacement    true
+routing-mode              native
+```
+
+### Проблемы, с которыми я столкнулся
+
+#### Старый Calico конфликтовал с Cilium
+
+Кластер изначально был собран с Calico. После перехода на Cilium часть старого состояния Calico осталась на нодах: `vxlan.calico`, `tunl0`, `cali-*` iptables-цепочки и `blackhole` маршруты для старых pod CIDR-блоков.
+Из-за этого pod'ы запускались, но DNS и ClusterIP Service работали некорректно. Например, приложение отвечало внутри своего контейнера:
+
+```bash
+kubectl -n currency exec deploy/currency-app -- wget -qO- http://127.0.0.1:8000/health
+```
+
+Но временный pod не мог обратиться к `kube-dns`:
+
+```text
+nslookup kubernetes.default.svc.cluster.local 10.96.0.10
+;; connection timed out; no servers could be reached
+```
+
+Я проверил старые правила и маршруты:
+
+```bash
+ansible all -b -m shell -a 'hostname; iptables-save | grep -E "KUBE-|cali-" | head -80 || true' -K
+ansible all -b -m shell -a 'hostname; ip -br link | grep -E "cali|vxlan.calico|tunl0" || true; ip route | grep -E "192\\.168\\..*/26|proto 80|vxlan.calico|cali" || true' -K
+```
+
+После этого старые Calico-следы были удалены, а Cilium и CoreDNS перезапущены.
+
+#### Cilium tunnel mode не подошел для текущей схемы ВМ
+
+После удаления старых Calico-правил DNS все еще не работал. При проверке Cilium было видно, что он работает в режиме:
+
+```text
+routing-mode      tunnel
+tunnel-protocol   vxlan
+```
+
+Для моего кластера все ВМ находятся в одной сети `10.184.0.0/24`, поэтому я перевел Cilium в native routing:
+
+```bash
+cilium upgrade \
+  --version 1.19.3 \
+  --set kubeProxyReplacement=true \
+  --set routingMode=native \
+  --set autoDirectNodeRoutes=true \
+  --set ipv4NativeRoutingCIDR=192.168.0.0/16
+```
+
+После этого DNS стал работать:
+
+```text
+Name:   kubernetes.default.svc.cluster.local
+Address: 10.96.0.1
+```
+
+А приложение стало доступно через `Service/currency-app` и через внешний Cilium Ingress.
+
+#### LoadBalancer IP изменился с `10.184.0.240` на `10.184.0.241`
+
+Сначала в манифестах использовался IP `10.184.0.240`. После включения Cilium оказалось, что этот IP занял общий service `kube-system/cilium-ingress`, а отдельный ingress приложения получил `10.184.0.241`.
+
+Поэтому манифесты и команды проверки были обновлены на:
+
+```text
+10.184.0.241
+```
+
+Финальная внешняя проверка:
+
+```bash
+curl -k --resolve currency.local:443:10.184.0.241 https://currency.local/health
+```
+
+вернула `HTTP/1.1 200 OK`.
+
+#### Redis PVC зависал в `Pending`
+
+В кластере не было dynamic storage provisioner, поэтому `redis-data-pvc` сначала зависал в `Pending`. Для учебного кластера был добавлен статический `PersistentVolume` с `storageClassName: redis-local`.
+
+Также во время повторных применений `PV` переходил в состояние `Released`, потому что для него использовалась политика `Retain`. В таком случае нужно удалить старые `StatefulSet`, `PVC` и `PV`, подготовить директорию на worker-ноде и применить манифесты заново.
+
+#### Локальный `kubectl` не настраивался
+
+Локальный `kubectl` на управляющей машине не использовался. Все Kubernetes-команды выполнялись через Ansible на `master` с явным kubeconfig:
+
+```bash
+ansible masters -b -m shell -a 'kubectl --kubeconfig=/etc/kubernetes/admin.conf get nodes -o wide' -K
+```
+
+Подробные команды установки и проверки находятся в `k8s/README.md`.
+
+[Наверх](#top)

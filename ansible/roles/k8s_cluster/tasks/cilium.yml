@@ -1,0 +1,77 @@
+- name: Ставим Cilium CLI
+  ansible.builtin.shell: |
+    set -euo pipefail
+    tmp_dir="$(mktemp -d)"
+    cd "$tmp_dir"
+    curl -L --fail --remote-name-all \
+      "https://github.com/cilium/cilium-cli/releases/download/{{ cilium_cli_version }}/cilium-linux-{{ cilium_cli_arch }}.tar.gz" \
+      "https://github.com/cilium/cilium-cli/releases/download/{{ cilium_cli_version }}/cilium-linux-{{ cilium_cli_arch }}.tar.gz.sha256sum"
+    sha256sum --check "cilium-linux-{{ cilium_cli_arch }}.tar.gz.sha256sum"
+    tar xzvf "cilium-linux-{{ cilium_cli_arch }}.tar.gz" -C /usr/local/bin cilium
+    rm -rf "$tmp_dir"
+  args:
+    executable: /bin/bash
+    creates: /usr/local/bin/cilium
+
+- name: Удаляем kube-proxy DaemonSet
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    -n kube-system delete daemonset kube-proxy --ignore-not-found=true
+  register: kube_proxy_ds_delete
+  changed_when: "'deleted' in kube_proxy_ds_delete.stdout"
+  when: k8s_skip_kube_proxy | bool
+
+- name: Удаляем kube-proxy ConfigMap
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    -n kube-system delete configmap kube-proxy --ignore-not-found=true
+  register: kube_proxy_cm_delete
+  changed_when: "'deleted' in kube_proxy_cm_delete.stdout"
+  when: k8s_skip_kube_proxy | bool
+
+- name: Проверяем Cilium
+  ansible.builtin.command: cilium --kubeconfig /etc/kubernetes/admin.conf status
+  register: cilium_status_before
+  changed_when: false
+  failed_when: false
+
+- name: Ставим Cilium
+  ansible.builtin.command: >-
+    cilium --kubeconfig /etc/kubernetes/admin.conf install
+    --version {{ cilium_version }}
+    --set kubeProxyReplacement=true
+    --set ipam.operator.clusterPoolIPv4PodCIDRList[0]={{ k8s_pod_network_cidr }}
+    --set ingressController.enabled=true
+    --set ingressController.loadbalancerMode={{ cilium_ingress_loadbalancer_mode }}
+    --set l2announcements.enabled={{ cilium_l2_announcements_enabled | ternary('true', 'false') }}
+    --set externalIPs.enabled=true
+  register: cilium_install
+  changed_when: true
+  when: cilium_status_before.rc != 0
+
+- name: Обновляем Cilium
+  ansible.builtin.command: >-
+    cilium --kubeconfig /etc/kubernetes/admin.conf upgrade
+    --version {{ cilium_version }}
+    --set kubeProxyReplacement=true
+    --set ipam.operator.clusterPoolIPv4PodCIDRList[0]={{ k8s_pod_network_cidr }}
+    --set ingressController.enabled=true
+    --set ingressController.loadbalancerMode={{ cilium_ingress_loadbalancer_mode }}
+    --set l2announcements.enabled={{ cilium_l2_announcements_enabled | ternary('true', 'false') }}
+    --set externalIPs.enabled=true
+  register: cilium_upgrade
+  changed_when: "'unchanged' not in (cilium_upgrade.stdout | lower)"
+  when: cilium_status_before.rc == 0
+
+- name: Ждем Cilium
+  ansible.builtin.command: >-
+    cilium --kubeconfig /etc/kubernetes/admin.conf status
+    --wait
+    --wait-duration 5m
+  changed_when: false
+
+- name: Проверяем IngressClass cilium
+  ansible.builtin.command: >-
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf
+    get ingressclass cilium
+  changed_when: false

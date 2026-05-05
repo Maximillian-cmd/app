@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: currency-app
+  namespace: currency
+  labels:
+    app: currency-app
+  annotations:
+    ingress.cilium.io/loadbalancer-mode: dedicated
+    ingress.cilium.io/force-https: enabled
+    lbipam.cilium.io/ips: 10.184.0.241
+spec:
+  ingressClassName: cilium
+  tls:
+    - hosts:
+        - currency.local
+      secretName: currency-tls
+  rules:
+    - host: currency.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: currency-app
+                port:
+                  number: 80
