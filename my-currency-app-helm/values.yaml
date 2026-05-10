@@ -26,3 +26,23 @@ ingress:
 
 affinity:
   requiredDuringScheduling: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+probes:
+  startup:
+    path: /health
+    failureThreshold: 12
+    periodSeconds: 5
+  readiness:
+    path: /health
+    periodSeconds: 10
+  liveness:
+    path: /health
+    periodSeconds: 20
