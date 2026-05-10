@@ -21,3 +21,6 @@ spec:
           ports:
             - name: http
               containerPort: {{ .Values.service.targetPort }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "my-currency-app-helm.fullname" . }}-config
