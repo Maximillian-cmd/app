@@ -46,3 +46,12 @@ probes:
   liveness:
     path: /health
     periodSeconds: 20
+
+cilium:
+  l2AnnouncementPolicy:
+    enabled: true
+  lbIpPool:
+    enabled: true
+    blocks:
+      - start: "10.184.0.240"
+        stop: "10.184.0.250"
