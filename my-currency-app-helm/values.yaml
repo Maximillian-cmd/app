@@ -23,3 +23,6 @@ ingress:
     forceHttps: "true"
     ip: "10.184.0.241"
   ingressClassName: "cilium"
+
+affinity:
+  requiredDuringScheduling: true
