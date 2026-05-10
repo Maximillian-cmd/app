@@ -13,3 +13,13 @@ service:
 config:
   redisUrl: "redis://redis:6379"
   redisCacheTTL: "3600"
+
+ingress:
+  enabled: true
+  host: "currency.local"
+  tlsSecretName: "currency-tls"
+  cilium:
+    loadbalancerMode: "dedicated"
+    forceHttps: "true"
+    ip: "10.184.0.241"
+  ingressClassName: "cilium"
