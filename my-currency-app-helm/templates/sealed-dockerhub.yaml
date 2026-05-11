@@ -1,0 +1,19 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  annotations:
+    sealedsecrets.bitnami.com/namespace-wide: "true"
+  name: dockerhub-creds
+  namespace: currency
+spec:
+  encryptedData:
+    .dockerconfigjson: AgAlPcE6c/E+AQHtyN0pCfhHAJ8vcX3GPxCjhtYH/MSH2x653cYWEMbRrmV09RMsxAoc1h+Rbk69WYnMktmCLbqrJlrLpTdVbsHt6eV3Xr2jukvEp/DijQn12O+9DCZCXgivtvKe3ovRxikN1hd2BcMBiuQ/OCRU/kZ23UpZKHjhDQSnARKcg4YUbqQxThAvK78DuTxgT2Epv2TQl+tYRJ4ucgiSr0g9vKrlkej8qIeOVqp2xh7iYW7JcBWf2MO0c/QvA4LYY3OpzIkQYtxiWsFQiG57ZOLELSBa1GzffnX0P+kFIWitDq1OitBvdLeu459E5o7EBXvvFOxfoTfXoUSoDDMILkDHEIuzOqBeRrkb9/P7nPP1Q2oo4cNCjHYtOhDdnxIOuEGQnb60URV47aZF+sutEzNBvHtX6bLNpXEq4k6R4mJisNBJbIHSY+wAUfl4eso1h1ZqyPVBukVCxRdM9d4EbAJXsRbA8a1LV/jxoUIdlg9WaIOu1gO2co4pv4sHTmuAOsH/Bzjvs6nSpJE0JboEkOfPK0//xv+ixkSxkRu0jY75TxGw10NIkEwKB6h5/sVVCrSO5CNWr5X/GLHiZs533LNaWmn7JJhyZI/ZHjGYka2Ahs5aMN2+ibZ10iwANzaLoeaalK+oxEqghYApTdHJXB0R2vQ6PoqYiH3jNZR0yO8yQxpAA3c5dBTX/mSeknaNW/T/VVUy7ssOtNStGCsj2+L5RAN6nqrBaAFxrj+jJk0VJt5FeLJmaQTfWwuvc5vIKmQ7GOtSCyulHU7b5x5yvIZULfIFh7PHdjIPdk74pV1Kqfj9a5RBxc5wPJDcBn2O/2O3QOnlJxEXZzi/CIekdpH9SNsX4eA4Vh2GVlyT69Cl+qii9NyrWGqPX3/pqCvtDSrrPtSZXv30mhXDIVOX1KCG1826cRdLMmrCXuvFiACXNC1CDW71IV0OADRebo6PcO72XyAre2R9Wip8NID7gDRbAEEBGiMpDA==
+  template:
+    metadata:
+      annotations:
+        sealedsecrets.bitnami.com/namespace-wide: "true"
+      name: dockerhub-creds
+      namespace: currency
+    type: kubernetes.io/dockerconfigjson
+master@master:~$ 

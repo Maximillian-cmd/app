@@ -55,3 +55,6 @@ cilium:
     blocks:
       - start: "10.184.0.240"
         stop: "10.184.0.250"
+
+imagePullSecrets:
+  - name: dockerhub-creds
