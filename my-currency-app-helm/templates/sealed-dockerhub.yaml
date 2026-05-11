@@ -16,4 +16,3 @@ spec:
       name: dockerhub-creds
       namespace: currency
     type: kubernetes.io/dockerconfigjson
-master@master:~$ 
