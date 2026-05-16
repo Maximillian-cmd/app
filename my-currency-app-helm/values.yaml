@@ -21,8 +21,29 @@ service:
 config:
   # Redis опционален. Пока Redis не разворачивается этим чартом или внешней зависимостью,
   # оставляем redisUrl равным null, чтобы приложение не пыталось подключаться к несуществующему Redis.
+  redisMode: "standalone"
   redisUrl: null
+  # Используется, когда redis.enabled=true и включен Redis Sentinel.
+  redisSentinels: "redis:26379"
+  redisMasterName: "mymaster"
   redisCacheTTL: "3600"
+
+redis:
+  enabled: false
+  fullnameOverride: redis
+  architecture: replication
+  auth:
+    enabled: false
+  sentinel:
+    enabled: true
+    masterSet: mymaster
+  master:
+    persistence:
+      enabled: false
+  replica:
+    replicaCount: 2
+    persistence:
+      enabled: false
 
 ingress:
   enabled: true
@@ -40,8 +61,8 @@ pdb:
 
 affinity:
   enabled: true
-  # Do not use required anti-affinity by default on a two-worker cluster:
-  # replicaCount=2 + maxSurge=1 + maxUnavailable=0 can deadlock rollouts.
+  # Не используем required anti-affinity по умолчанию на кластере из двух рабочих узлов:
+  # replicaCount=2 + maxSurge=1 + maxUnavailable=0 может привести к взаимоблокировке (deadlock) при обновлении.
   requiredDuringScheduling: false
 
 topologySpreadConstraints:
