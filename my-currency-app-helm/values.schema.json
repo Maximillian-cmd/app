@@ -9,13 +9,27 @@
     },
     "image": {
       "type": "object",
-      "required": ["repository", "tag", "pullPolicy"],
+      "required": [
+        "repository",
+        "tag",
+        "pullPolicy"
+      ],
       "properties": {
-        "repository": { "type": "string", "minLength": 1 },
-        "tag": { "type": "string", "minLength": 1 },
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1
+        },
         "pullPolicy": {
           "type": "string",
-          "enum": ["Always", "IfNotPresent", "Never"]
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
         }
       },
       "additionalProperties": true
@@ -23,24 +37,41 @@
     "deployment": {
       "type": "object",
       "properties": {
-        "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
+        "revisionHistoryLimit": {
+          "type": "integer",
+          "minimum": 0
+        },
         "strategy": {
           "type": "object",
           "properties": {
-            "type": { "type": "string" },
+            "type": {
+              "type": "string"
+            },
             "rollingUpdate": {
               "type": "object",
               "properties": {
                 "maxUnavailable": {
                   "oneOf": [
-                    { "type": "integer", "minimum": 0 },
-                    { "type": "string", "pattern": "^[0-9]+%$" }
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+%$"
+                    }
                   ]
                 },
                 "maxSurge": {
                   "oneOf": [
-                    { "type": "integer", "minimum": 0 },
-                    { "type": "string", "pattern": "^[0-9]+%$" }
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+%$"
+                    }
                   ]
                 }
               },
@@ -54,25 +85,64 @@
     },
     "service": {
       "type": "object",
-      "required": ["type", "port", "targetPort"],
+      "required": [
+        "type",
+        "port",
+        "targetPort"
+      ],
       "properties": {
-        "type": { "type": "string" },
-        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-        "targetPort": { "type": "integer", "minimum": 1, "maximum": 65535 }
+        "type": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "targetPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
       },
       "additionalProperties": true
     },
     "config": {
       "type": "object",
       "properties": {
-        "redisMode": { "type": "string", "enum": ["standalone", "sentinel", "disabled"] },
-        "redisUrl": { "type": ["string", "null"] },
-        "redisSentinels": { "type": ["string", "null"] },
-        "redisMasterName": { "type": "string" },
+        "redisMode": {
+          "type": "string",
+          "enum": [
+            "standalone",
+            "sentinel",
+            "disabled"
+          ]
+        },
+        "redisUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "redisSentinels": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "redisMasterName": {
+          "type": "string"
+        },
         "redisCacheTTL": {
           "oneOf": [
-            { "type": "integer", "minimum": 1 },
-            { "type": "string", "pattern": "^[0-9]+$" }
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
           ]
         }
       },
@@ -81,20 +151,31 @@
     "redis": {
       "type": "object",
       "properties": {
-        "enabled": { "type": "boolean" },
-        "architecture": { "type": "string" },
+        "enabled": {
+          "type": "boolean"
+        },
+        "architecture": {
+          "type": "string"
+        },
         "auth": {
           "type": "object",
           "properties": {
-            "enabled": { "type": "boolean" }
+            "enabled": {
+              "type": "boolean"
+            }
           },
           "additionalProperties": true
         },
         "sentinel": {
           "type": "object",
           "properties": {
-            "enabled": { "type": "boolean" },
-            "masterSet": { "type": "string", "minLength": 1 }
+            "enabled": {
+              "type": "boolean"
+            },
+            "masterSet": {
+              "type": "string",
+              "minLength": 1
+            }
           },
           "additionalProperties": true
         }
@@ -104,21 +185,37 @@
     "ingress": {
       "type": "object",
       "properties": {
-        "enabled": { "type": "boolean" },
-        "host": { "type": "string" },
-        "tlsSecretName": { "type": "string" },
-        "ingressClassName": { "type": "string" }
+        "enabled": {
+          "type": "boolean"
+        },
+        "host": {
+          "type": "string"
+        },
+        "tlsSecretName": {
+          "type": "string"
+        },
+        "ingressClassName": {
+          "type": "string"
+        }
       },
       "additionalProperties": true
     },
     "pdb": {
       "type": "object",
       "properties": {
-        "enabled": { "type": "boolean" },
+        "enabled": {
+          "type": "boolean"
+        },
         "minAvailable": {
           "oneOf": [
-            { "type": "integer", "minimum": 0 },
-            { "type": "string", "pattern": "^[0-9]+%$" }
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9]+%$"
+            }
           ]
         }
       },
@@ -127,38 +224,141 @@
     "networkPolicy": {
       "type": "object",
       "properties": {
-        "enabled": { "type": "boolean" },
-        "dns": { "$ref": "#/definitions/portListObject" },
-        "external": { "$ref": "#/definitions/portListObject" },
+        "enabled": {
+          "type": "boolean"
+        },
+        "dns": {
+          "$ref": "#/definitions/portListObject"
+        },
+        "external": {
+          "$ref": "#/definitions/portListObject"
+        },
         "redis": {
           "type": "object",
           "properties": {
-            "enabled": { "type": "boolean" },
-            "ports": { "$ref": "#/definitions/portList" }
+            "enabled": {
+              "type": "boolean"
+            },
+            "ports": {
+              "$ref": "#/definitions/portList"
+            }
           },
           "additionalProperties": true
         }
       },
       "additionalProperties": true
     },
-    "resources": { "type": "object" },
+    "resources": {
+      "type": "object"
+    },
     "imagePullSecrets": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "properties": {
-          "name": { "type": "string", "minLength": 1 }
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "additionalProperties": true
       }
+    },
+    "autoscaling": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minReplicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxReplicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "targetCPUUtilizationPercentage": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 100
+        },
+        "targetMemoryUtilizationPercentage": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": true
+    },
+    "monitoring": {
+      "type": "object",
+      "properties": {
+        "serviceMonitor": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "labels": {
+              "type": "object"
+            },
+            "path": {
+              "type": "string"
+            },
+            "interval": {
+              "type": "string"
+            },
+            "scrapeTimeout": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        },
+        "prometheusRule": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "labels": {
+              "type": "object"
+            }
+          },
+          "additionalProperties": true
+        },
+        "grafanaDashboard": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "labels": {
+              "type": "object"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
     }
   },
   "definitions": {
     "portListObject": {
       "type": "object",
       "properties": {
-        "ports": { "$ref": "#/definitions/portList" }
+        "ports": {
+          "$ref": "#/definitions/portList"
+        }
       },
       "additionalProperties": true
     },
@@ -167,8 +367,15 @@
       "minItems": 1,
       "items": {
         "oneOf": [
-          { "type": "integer", "minimum": 1, "maximum": 65535 },
-          { "type": "string", "pattern": "^[0-9]+$" }
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
         ]
       }
     }

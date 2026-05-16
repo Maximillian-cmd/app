@@ -81,16 +81,37 @@ resources:
 
 probes:
   startup:
-    path: /health
+    path: /ready
     failureThreshold: 12
     periodSeconds: 5
   readiness:
-    path: /health
+    path: /ready
     periodSeconds: 10
   liveness:
-    path: /health
+    path: /live
     periodSeconds: 20
 
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+monitoring:
+  serviceMonitor:
+    enabled: false
+    labels: {}
+    path: /metrics
+    interval: 30s
+    scrapeTimeout: 10s
+  prometheusRule:
+    enabled: false
+    labels: {}
+  grafanaDashboard:
+    enabled: false
+    labels:
+      grafana_dashboard: "1"
 
 networkPolicy:
   enabled: true
