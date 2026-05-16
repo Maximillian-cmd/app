@@ -9,6 +9,7 @@ from redis.asyncio.sentinel import Sentinel
 
 from config import settings
 from domain.entities import CurrencyRate
+from infrastructure.metrics import metrics_registry
 
 logger = logging.getLogger(__name__)
 
@@ -153,12 +154,22 @@ class RedisCache:
 
     async def get_rates(self, target_date: date) -> list[CurrencyRate] | None:
         if not self.is_connected or self._client is None:
+            metrics_registry.observe_cache_event(
+                mode=self.mode, operation="get", result="disabled"
+            )
             return None
 
         try:
             data = await self._client.get(self._make_key(target_date))
             if not data:
+                metrics_registry.observe_cache_event(
+                    mode=self.mode, operation="get", result="miss"
+                )
                 return None
+
+            metrics_registry.observe_cache_event(
+                mode=self.mode, operation="get", result="hit"
+            )
 
             raw = json.loads(data)
             if not isinstance(raw, list):
@@ -167,11 +178,17 @@ class RedisCache:
 
             return [CurrencyRate.model_validate(item) for item in raw]
         except Exception:
+            metrics_registry.observe_cache_event(
+                mode=self.mode, operation="get", result="error"
+            )
             logger.exception("Error while reading rates from Redis")
             return None
 
     async def set_rates(self, target_date: date, rates: list[CurrencyRate]) -> None:
         if not self.is_connected or self._client is None:
+            metrics_registry.observe_cache_event(
+                mode=self.mode, operation="set", result="disabled"
+            )
             return
 
         try:
@@ -185,5 +202,11 @@ class RedisCache:
                 payload,
                 ex=settings.REDIS_CACHE_TTL,
             )
+            metrics_registry.observe_cache_event(
+                mode=self.mode, operation="set", result="success"
+            )
         except Exception:
+            metrics_registry.observe_cache_event(
+                mode=self.mode, operation="set", result="error"
+            )
             logger.exception("Error while writing rates to Redis")

@@ -99,3 +99,32 @@ def test_currency_endpoint_returns_503_when_cbr_client_fails(client):
     assert (
         response.json()["detail"] == "Внешний сервис курсов валют временно недоступен"
     )
+
+
+def test_liveness_endpoint(client):
+    response = client.get("/live")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+def test_readiness_endpoint_is_ready_without_required_redis(client):
+    app.state.cache = FakeAppCache(enabled=False, connected=False, mode="disabled")
+
+    response = client.get("/ready")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+
+
+def test_metrics_endpoint_emits_prometheus_text(client):
+    client.get("/info")
+
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/plain")
+    body = response.text
+    assert "currency_app_info" in body
+    assert "currency_http_requests_total" in body
+    assert "currency_http_request_duration_seconds_bucket" in body

@@ -7,6 +7,7 @@ import httpx
 from application.ports import CurrencyRepository
 from config import settings
 from domain.entities import CurrencyRate
+from infrastructure.metrics import metrics_registry
 from infrastructure.redis_cache import RedisCache
 
 logger = logging.getLogger(__name__)
@@ -31,10 +32,22 @@ class CbrCurrencyRepository(CurrencyRepository):
         date_str = target_date.strftime("%d/%m/%Y")
         logger.debug("Запрос в ЦБ за датой %s", date_str)
 
-        response = await self._http_client.get(
-            settings.CBR_DAILY_URL, params={"date_req": date_str}
-        )
-        response.raise_for_status()
+        started_at = metrics_registry.start_timer()
+        try:
+            response = await self._http_client.get(
+                settings.CBR_DAILY_URL, params={"date_req": date_str}
+            )
+            response.raise_for_status()
+            metrics_registry.observe_cbr_request(
+                result="success",
+                duration_seconds=metrics_registry.start_timer() - started_at,
+            )
+        except Exception:
+            metrics_registry.observe_cbr_request(
+                result="error",
+                duration_seconds=metrics_registry.start_timer() - started_at,
+            )
+            raise
 
         # 3. Парсинг XML
         content = response.content.decode(settings.CBR_ENCODING)

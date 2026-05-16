@@ -1,11 +1,12 @@
 from datetime import datetime
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from application.use_cases import GetCurrencyRates
 from config import settings
 from infrastructure.cbr_client import CbrCurrencyRepository
+from infrastructure.metrics import metrics_registry
 from infrastructure.redis_cache import RedisCache
 
 router = APIRouter()
@@ -49,6 +50,57 @@ async def health(cache: RedisCache = Depends(get_cache)):
             "connected": cache.is_connected,
         },
     }
+
+
+@router.get("/live")
+async def live():
+    return {
+        "status": "ok",
+        "service": settings.SERVICE_NAME,
+        "version": settings.VERSION,
+    }
+
+
+@router.get("/ready")
+async def ready(request: Request, cache: RedisCache = Depends(get_cache)):
+    cache_required = (
+        settings.REDIS_MODE.lower() == "sentinel" or settings.REDIS_URL is not None
+    )
+    http_client_ready = getattr(request.app.state, "http_client", None) is not None
+    cache_ready = not cache_required or cache.is_connected
+
+    if not http_client_ready or not cache_ready:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "status": "not_ready",
+                "http_client": http_client_ready,
+                "cache": {
+                    "required": cache_required,
+                    "connected": cache.is_connected,
+                    "mode": cache.mode,
+                },
+            },
+        )
+
+    return {
+        "status": "ready",
+        "service": settings.SERVICE_NAME,
+        "version": settings.VERSION,
+        "cache": {
+            "required": cache_required,
+            "connected": cache.is_connected,
+            "mode": cache.mode,
+        },
+    }
+
+
+@router.get("/metrics", include_in_schema=False)
+async def metrics():
+    return Response(
+        content=metrics_registry.render(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
 
 
 @router.get("/info/currency")

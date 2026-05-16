@@ -2,10 +2,11 @@ from contextlib import asynccontextmanager
 
 import httpx
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
 from api.routes import router
 from config import settings
+from infrastructure.metrics import metrics_registry
 from infrastructure.redis_cache import RedisCache
 
 
@@ -37,6 +38,27 @@ app = FastAPI(
 )
 
 app.include_router(router)
+
+
+@app.middleware("http")
+async def collect_http_metrics(request: Request, call_next):
+    metrics_registry.start_http_request()
+    started_at = metrics_registry.start_timer()
+    status_code = 500
+
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        route = request.scope.get("route")
+        path = getattr(route, "path", request.url.path)
+        metrics_registry.observe_http_request(
+            method=request.method,
+            path=path,
+            status_code=status_code,
+            duration_seconds=metrics_registry.start_timer() - started_at,
+        )
 
 
 if __name__ == "__main__":
