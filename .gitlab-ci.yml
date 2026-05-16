@@ -11,6 +11,7 @@ workflow:
 
 variables:
   IMAGE_REPO: "$DOCKERHUB_REPO"
+  COSIGN_EXPERIMENTAL: "false"
 
 stages:
   - mirror
@@ -235,6 +236,51 @@ trivy-image:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v.*/'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
+
+
+cosign-sign-image:
+  image:
+    name: gcr.io/projectsigstore/cosign/cosign:v2.4.1
+    entrypoint: [""]
+  stage: security
+  tags:
+    - ci
+    - docker
+  needs:
+    - job: push-image
+  before_script: []
+  script:
+    - test -n "$COSIGN_PRIVATE_KEY"
+    - printf '%s' "$COSIGN_PRIVATE_KEY" > cosign.key
+    - cosign sign --yes --key cosign.key "$IMAGE_REPO:$CI_COMMIT_TAG"
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*/ && $COSIGN_PRIVATE_KEY'
+
+cosign-attest-sbom:
+  image:
+    name: gcr.io/projectsigstore/cosign/cosign:v2.4.1
+    entrypoint: [""]
+  stage: security
+  tags:
+    - ci
+    - docker
+  needs:
+    - job: push-image
+    - job: trivy-image
+      artifacts: true
+  before_script: []
+  script:
+    - test -n "$COSIGN_PRIVATE_KEY"
+    - test -f trivy-sbom.cdx.json
+    - printf '%s' "$COSIGN_PRIVATE_KEY" > cosign.key
+    - >
+      cosign attest --yes
+      --key cosign.key
+      --predicate trivy-sbom.cdx.json
+      --type cyclonedx
+      "$IMAGE_REPO:$CI_COMMIT_TAG"
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*/ && $COSIGN_PRIVATE_KEY'
 
 zap-baseline-staging:
   image: ghcr.io/zaproxy/zaproxy:stable
