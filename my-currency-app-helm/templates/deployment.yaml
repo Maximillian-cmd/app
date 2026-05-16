@@ -6,12 +6,12 @@ metadata:
     {{- include "my-currency-app-helm.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
-  revisionHistoryLimit: 3
+  revisionHistoryLimit: {{ .Values.deployment.revisionHistoryLimit }}
   strategy:
-    type: RollingUpdate
+    type: {{ .Values.deployment.strategy.type }}
     rollingUpdate:
-      maxUnavailable: 0
-      maxSurge: 1
+      maxUnavailable: {{ .Values.deployment.strategy.rollingUpdate.maxUnavailable }}
+      maxSurge: {{ .Values.deployment.strategy.rollingUpdate.maxSurge }}
   selector:
     matchLabels:
       {{- include "my-currency-app-helm.selectorLabels" . | nindent 6 }}
@@ -24,6 +24,7 @@ spec:
       terminationGracePeriodSeconds: 30
       imagePullSecrets:
         {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      {{- if .Values.affinity.enabled }}
       affinity:
         podAntiAffinity:
           {{- if .Values.affinity.requiredDuringScheduling }}
@@ -41,6 +42,16 @@ spec:
                   matchLabels:
                     {{- include "my-currency-app-helm.selectorLabels" . | nindent 20 }}
           {{- end }}
+      {{- end }}
+      {{- if .Values.topologySpreadConstraints.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: {{ .Values.topologySpreadConstraints.maxSkew }}
+          topologyKey: {{ .Values.topologySpreadConstraints.topologyKey }}
+          whenUnsatisfiable: {{ .Values.topologySpreadConstraints.whenUnsatisfiable }}
+          labelSelector:
+            matchLabels:
+              {{- include "my-currency-app-helm.selectorLabels" . | nindent 14 }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"

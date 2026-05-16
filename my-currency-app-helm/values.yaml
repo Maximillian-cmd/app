@@ -2,8 +2,16 @@ replicaCount: 2
 
 image:
   repository: abaddoncmd1/currency-app
-  tag: "1.1"
+  tag: "1.1.0"
   pullPolicy: IfNotPresent
+
+deployment:
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
 
 service:
   type: ClusterIP
@@ -11,7 +19,9 @@ service:
   targetPort: 8000
 
 config:
-  redisUrl: "redis://redis:6379"
+  # Redis опционален. Пока Redis не разворачивается этим чартом или внешней зависимостью,
+  # оставляем redisUrl равным null, чтобы приложение не пыталось подключаться к несуществующему Redis.
+  redisUrl: null
   redisCacheTTL: "3600"
 
 ingress:
@@ -24,8 +34,21 @@ ingress:
     ip: "10.184.0.241"
   ingressClassName: "cilium"
 
+pdb:
+  enabled: true
+  minAvailable: 1
+
 affinity:
-  requiredDuringScheduling: true
+  enabled: true
+  # Do not use required anti-affinity by default on a two-worker cluster:
+  # replicaCount=2 + maxSurge=1 + maxUnavailable=0 can deadlock rollouts.
+  requiredDuringScheduling: false
+
+topologySpreadConstraints:
+  enabled: true
+  maxSkew: 1
+  topologyKey: kubernetes.io/hostname
+  whenUnsatisfiable: ScheduleAnyway
 
 resources:
   requests:
