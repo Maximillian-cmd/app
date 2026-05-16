@@ -1,0 +1,11 @@
+{{- if .Values.cilium.lbIpPool.enabled }}
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: {{ include "my-currency-app-helm.fullname" . }}-lb-pool
+  labels:
+    {{- include "my-currency-app-helm.labels" . | nindent 4 }}
+spec:
+  blocks:
+    {{- toYaml .Values.cilium.lbIpPool.blocks | nindent 4 }}
+{{- end }}
