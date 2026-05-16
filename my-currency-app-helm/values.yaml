@@ -91,6 +91,24 @@ probes:
     path: /health
     periodSeconds: 20
 
+
+networkPolicy:
+  enabled: true
+  dns:
+    ports:
+      - "53"
+  external:
+    ports:
+      # Приложение по умолчанию использует HTTP-эндпоинт CBR; оставим порт 80 до тех пор,
+      # пока CBR_DAILY_URL не будет переведён на HTTPS и проверен в целевом кластере.
+      - "80"
+      - "443"
+  redis:
+    enabled: true
+    ports:
+      - "6379"
+      - "26379"
+
 cilium:
   l2AnnouncementPolicy:
     enabled: true
