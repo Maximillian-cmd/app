@@ -42,7 +42,9 @@ async def health(cache: RedisCache = Depends(get_cache)):
         "service": settings.SERVICE_NAME,
         "version": settings.VERSION,
         "cache": {
-            "configured": settings.REDIS_URL is not None,
+            "mode": cache.mode,
+            "configured": settings.REDIS_MODE.lower() == "sentinel"
+            or settings.REDIS_URL is not None,
             "enabled": cache.is_enabled,
             "connected": cache.is_connected,
         },

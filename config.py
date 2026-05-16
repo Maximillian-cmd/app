@@ -10,7 +10,13 @@ class Settings(BaseSettings):
     CBR_DAILY_URL: str = "http://www.cbr.ru/scripts/XML_daily.asp"
     CBR_ENCODING: str = "cp1251"
 
+    REDIS_MODE: str = "standalone"
     REDIS_URL: str | None = None
+    REDIS_SENTINELS: str | None = None
+    REDIS_MASTER_NAME: str = "mymaster"
+    REDIS_PASSWORD: str | None = None
+    REDIS_DB: int = 0
+    REDIS_SSL: bool = False
     REDIS_CACHE_TTL: int = 3600
 
     HTTP_CONNECT_TIMEOUT: float = 5.0
