@@ -191,13 +191,36 @@ push-image:
     - job: build-image
       artifacts: true
   script:
+    - test -n "$IMAGE_REPO"
+    - test -n "$DOCKERHUB_USERNAME"
+    - test -n "$DOCKERHUB_TOKEN"
     - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
     - docker load -i image.tar
     - docker push "$IMAGE_REPO:$CI_COMMIT_SHA"
     - |
+      APP_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
+      if [ -z "$APP_VERSION" ]; then
+        echo "ERROR: Не удалось определить version из pyproject.toml"
+        exit 1
+      fi
+
+      docker tag "$IMAGE_REPO:$CI_COMMIT_SHA" "$IMAGE_REPO:$APP_VERSION"
+      docker push "$IMAGE_REPO:$APP_VERSION"
+
       if [ -n "$CI_COMMIT_TAG" ]; then
         docker tag "$IMAGE_REPO:$CI_COMMIT_SHA" "$IMAGE_REPO:$CI_COMMIT_TAG"
         docker push "$IMAGE_REPO:$CI_COMMIT_TAG"
+
+        VERSION_WITHOUT_V="${CI_COMMIT_TAG#v}"
+        if [ "$VERSION_WITHOUT_V" != "$CI_COMMIT_TAG" ]; then
+          docker tag "$IMAGE_REPO:$CI_COMMIT_SHA" "$IMAGE_REPO:$VERSION_WITHOUT_V"
+          docker push "$IMAGE_REPO:$VERSION_WITHOUT_V"
+        fi
+      fi
+
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ] || [ "$CI_COMMIT_BRANCH" = "master" ]; then
+        docker tag "$IMAGE_REPO:$CI_COMMIT_SHA" "$IMAGE_REPO:latest"
+        docker push "$IMAGE_REPO:latest"
       fi
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v.*/'
