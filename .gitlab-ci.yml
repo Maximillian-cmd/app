@@ -11,6 +11,7 @@ workflow:
 
 variables:
   IMAGE_REPO: "$DOCKERHUB_REPO"
+  COSIGN_EXPERIMENTAL: "false"
 
 stages:
   - mirror
@@ -84,9 +85,12 @@ helm-lint:
     - docker
   before_script: []
   script:
-    - mkdir -p my-currency-app-helm/charts
-    - helm pull oci://registry-1.docker.io/bitnamicharts/redis --version 21.2.14 -d my-currency-app-helm/charts/
-    - helm lint my-currency-app-helm
+    # - helm repo add bitnami https://charts.bitnami.com/bitnami
+    # - helm dependency build my-currency-app-helm
+      - helm registry login oci://registry-1.docker.io -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
+      - mkdir -p my-currency-app-helm/charts
+      - helm pull oci://registry-1.docker.io/bitnamicharts/redis --version 21.2.14 -d my-currency-app-helm/charts/
+      - helm lint my-currency-app-helm
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v.*/'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -102,8 +106,11 @@ helm-template:
     - docker
   before_script: []
   script:
+    - helm registry login oci://registry-1.docker.io -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
     - mkdir -p my-currency-app-helm/charts
     - helm pull oci://registry-1.docker.io/bitnamicharts/redis --version 21.2.14 -d my-currency-app-helm/charts/
+    # - helm repo add bitnami https://charts.bitnami.com/bitnami
+    # - helm dependency build my-currency-app-helm
     - helm template currency-app my-currency-app-helm --namespace currency > rendered.yaml
   artifacts:
     when: always
