@@ -1,32 +1,98 @@
+# Метаданные VCS и CI
 .git/
 .gitignore
 .gitlab/
+.github/
 
+# Байт-код Python и локальные кэши
 __pycache__/
 *.py[cod]
+*$py.class
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 .cache/
-.venv/
-.env
+.tox/
+.nox/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+*.cover
+*.py.cover
 
+# Виртуальные окружения и локальные env-файлы
+.venv/
+.venv-ansible/
+env/
+venv/
+ENV/
+.env
+.env.*
+!.env.example
+.envrc
+
+# Артефакты сборки и упаковки
+dist/
+build/
+*.egg-info/
+.eggs/
+wheels/
+pip-wheel-metadata/
+*.whl
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+
+# Мусор редакторов и ОС
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Локальные выходные данные времени выполнения
+logs/
+*.log
+*.pid
+*.rdb
+*.aof
+
+# Файлы проекта, не нужные в Docker-образе
 ansible/
 k8s/
 my-currency-app-helm/
 argocd/
+docs/
 images/
-logs/
 tests/
 work_1/
 
+# Отчёты и сгенерированные артефакты безопасности
+sbom.json
+trivy-report.json
+trivy-sbom.cdx.json
+ruff-report.json
+hadolint-report.json
+bandit-report.json
+zap-report.*
+rendered.yaml
+
+# Документация и заметки для ревью
 README.md
 TEST_MR.md
 FINDINGS.md
-sbom.json
-trivy-report.json
 *.md
-*.log
 
-dist/
-build/
+# Локальные учётные данные и файлы доступа к кластеру
+*.pem
+*.key
+*.crt
+*.csr
+id_rsa*
+id_ed25519*
+kubeconfig*
+*.kubeconfig
