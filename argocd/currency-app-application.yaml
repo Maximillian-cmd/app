@@ -9,7 +9,7 @@ spec:
   project: default
   source:
     repoURL: git@education-git.yadro.com:education/devops/2026/a.golikov/app.git
-    targetRevision: a.golikov/add-helm-and-argo
+    targetRevision: main
     path: my-currency-app-helm
     helm:
       valueFiles:
