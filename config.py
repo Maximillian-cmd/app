@@ -7,7 +7,9 @@ class Settings(BaseSettings):
     AUTHOR: str = "a.golikov1"
     SERVICE_NAME: str = "currency"
 
-    CBR_DAILY_URL: str = "http://www.cbr.ru/scripts/XML_daily.asp"
+    CBR_DAILY_URL: str = "https://www.cbr.ru/scripts/XML_daily.asp"
+    CBR_DYNAMIC_URL: str = "https://www.cbr.ru/scripts/XML_dynamic.asp"
+    CBR_CURRENCY_LIST_URL: str = "https://www.cbr.ru/scripts/XML_valFull.asp"
     CBR_ENCODING: str = "cp1251"
 
     REDIS_MODE: str = "standalone"
