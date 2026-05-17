@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    VERSION: str = "1.1.0"
+    VERSION: str = "1.2.0"
     PORT: int = 8000
     AUTHOR: str = "a.golikov1"
     SERVICE_NAME: str = "currency"

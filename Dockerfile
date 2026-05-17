@@ -37,7 +37,7 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:8000/health || exit 1
 
-LABEL version="1.1.0" \
+LABEL version="1.2.0" \
       description="Улучшенный докер образ с best practices для безопасности" \
       maintainer="Golikov 'Maximillian' Anton"
 
