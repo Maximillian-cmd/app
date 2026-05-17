@@ -87,7 +87,7 @@ helm-lint:
   script:
     # - helm repo add bitnami https://charts.bitnami.com/bitnami
     # - helm dependency build my-currency-app-helm
-      - helm registry login oci://registry-1.docker.io -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
+      - helm registry login registry-1.docker.io -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
       - mkdir -p my-currency-app-helm/charts
       - helm pull oci://registry-1.docker.io/bitnamicharts/redis --version 21.2.14 -d my-currency-app-helm/charts/
       - helm lint my-currency-app-helm
@@ -106,7 +106,7 @@ helm-template:
     - docker
   before_script: []
   script:
-    - helm registry login oci://registry-1.docker.io -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
+    - helm registry login registry-1.docker.io -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
     - mkdir -p my-currency-app-helm/charts
     - helm pull oci://registry-1.docker.io/bitnamicharts/redis --version 21.2.14 -d my-currency-app-helm/charts/
     # - helm repo add bitnami https://charts.bitnami.com/bitnami
@@ -139,17 +139,15 @@ sast-bandit:
     - if: '$CI_COMMIT_BRANCH'
 
 kubeconform:
-  image:
-    name: ghcr.io/yannh/kubeconform:v0.6.7
-    entrypoint: [""]
+  image: alpine:latest
   stage: test
   tags:
     - ci
     - docker
-  before_script: []
-  needs:
-    - job: helm-template
-      artifacts: true
+  before_script:
+      # Устанавим kubeconform из GitHub релиза. НА докере работает через раз.
+    - apk add --no-cache curl
+    - curl -L https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz -C /usr/local/bin
   script:
     - kubeconform -strict -ignore-missing-schemas -summary rendered.yaml
   rules:

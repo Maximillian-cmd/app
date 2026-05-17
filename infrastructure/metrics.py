@@ -4,7 +4,6 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from threading import Lock
 from time import perf_counter
-from typing import DefaultDict
 
 from config import settings
 
@@ -39,25 +38,25 @@ def _labels(**labels: object) -> str:
 class MetricsRegistry:
     _lock: Lock = field(default_factory=Lock)
     _http_in_flight: int = 0
-    _http_total: DefaultDict[tuple[str, str, str], int] = field(
+    _http_total: defaultdict[tuple[str, str, str], int] = field(
         default_factory=lambda: defaultdict(int)
     )
-    _http_duration_sum: DefaultDict[tuple[str, str], float] = field(
+    _http_duration_sum: defaultdict[tuple[str, str], float] = field(
         default_factory=lambda: defaultdict(float)
     )
-    _http_duration_count: DefaultDict[tuple[str, str], int] = field(
+    _http_duration_count: defaultdict[tuple[str, str], int] = field(
         default_factory=lambda: defaultdict(int)
     )
-    _http_duration_buckets: DefaultDict[tuple[str, str, float], int] = field(
+    _http_duration_buckets: defaultdict[tuple[str, str, float], int] = field(
         default_factory=lambda: defaultdict(int)
     )
-    _cache_events_total: DefaultDict[tuple[str, str, str], int] = field(
+    _cache_events_total: defaultdict[tuple[str, str, str], int] = field(
         default_factory=lambda: defaultdict(int)
     )
-    _cbr_total: DefaultDict[str, int] = field(default_factory=lambda: defaultdict(int))
+    _cbr_total: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
     _cbr_duration_sum: float = 0.0
     _cbr_duration_count: int = 0
-    _cbr_duration_buckets: DefaultDict[float, int] = field(
+    _cbr_duration_buckets: defaultdict[float, int] = field(
         default_factory=lambda: defaultdict(int)
     )
 
@@ -108,7 +107,7 @@ class MetricsRegistry:
     def render(self) -> str:
         with self._lock:
             lines: list[str] = [
-                "# HELP currency_app_info Application metadata.",
+                "# HELP currency_app_info Метаданные приложения.",
                 "# TYPE currency_app_info gauge",
                 (
                     "currency_app_info"
@@ -117,10 +116,10 @@ class MetricsRegistry:
                         version=settings.VERSION,
                     )} 1"
                 ),
-                "# HELP currency_http_requests_in_flight In-flight HTTP requests.",
+                "# HELP currency_http_requests_in_flight Текущие выполняющиеся HTTP-запросы.",
                 "# TYPE currency_http_requests_in_flight gauge",
                 f"currency_http_requests_in_flight {self._http_in_flight}",
-                "# HELP currency_http_requests_total Total HTTP requests.",
+                "# HELP currency_http_requests_total Всего HTTP-запросов.",
                 "# TYPE currency_http_requests_total counter",
             ]
 
@@ -133,7 +132,7 @@ class MetricsRegistry:
             lines.extend(
                 [
                     "# HELP currency_http_request_duration_seconds "
-                    "HTTP request duration.",
+                    "Длительность HTTP-запроса.",
                     "# TYPE currency_http_request_duration_seconds histogram",
                 ]
             )
@@ -158,7 +157,7 @@ class MetricsRegistry:
 
             lines.extend(
                 [
-                    "# HELP currency_cache_events_total Redis cache events.",
+                    "# HELP currency_cache_events_total События кэша Redis.",
                     "# TYPE currency_cache_events_total counter",
                 ]
             )
@@ -172,7 +171,7 @@ class MetricsRegistry:
 
             lines.extend(
                 [
-                    "# HELP currency_cbr_requests_total CBR upstream requests.",
+                    "# HELP currency_cbr_requests_total Запросы к вышестоящему CBR.",
                     "# TYPE currency_cbr_requests_total counter",
                 ]
             )
@@ -183,7 +182,8 @@ class MetricsRegistry:
 
             lines.extend(
                 [
-                    "# HELP currency_cbr_request_duration_seconds CBR request duration.",
+                    "# HELP currency_cbr_request_duration_seconds "
+                    "Длительность запроса к CBR.",
                     "# TYPE currency_cbr_request_duration_seconds histogram",
                 ]
             )
