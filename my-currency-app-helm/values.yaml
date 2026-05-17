@@ -29,7 +29,7 @@ config:
   redisCacheTTL: "3600"
 
 redis:
-  enabled: false
+  enabled: true
   fullnameOverride: redis
   architecture: replication
   auth:
