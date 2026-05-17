@@ -1,0 +1,10 @@
+{{- if .Values.cilium.l2AnnouncementPolicy.enabled }}
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: {{ include "my-currency-app-helm.fullname" . }}-l2-policy
+  labels:
+    {{- include "my-currency-app-helm.labels" . | nindent 4 }}
+spec:
+  loadBalancerIPs: true
+{{- end }}
