@@ -1,0 +1,13 @@
+{{- if .Values.pdb.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "my-currency-app-helm.fullname" . }}
+  labels:
+    {{- include "my-currency-app-helm.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "my-currency-app-helm.selectorLabels" . | nindent 6 }}
+{{- end }}
