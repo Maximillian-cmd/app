@@ -5,7 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN apk add --no-cache build-base=0.5-r3
+RUN apk upgrade --no-cache && apk add --no-cache build-base=0.5-r3
 
 COPY pyproject.toml poetry.lock ./
 
@@ -20,19 +20,25 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN adduser -D -H appuser
+RUN apk upgrade --no-cache && \
+    addgroup -g 1000 app && \
+    adduser -D -H -u 1000 -G app appuser
 
 COPY --from=builder /usr/local /usr/local
-COPY --chown=appuser:appuser . .
+COPY --chown=1000:1000 api ./api
+COPY --chown=1000:1000 application ./application
+COPY --chown=1000:1000 domain ./domain
+COPY --chown=1000:1000 infrastructure ./infrastructure
+COPY --chown=1000:1000 config.py main.py ./
 
-USER appuser
+USER 1000:1000
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:8000/health || exit 1
 
-LABEL version="1.1" \
+LABEL version="1.2.0" \
       description="Улучшенный докер образ с best practices для безопасности" \
       maintainer="Golikov 'Maximillian' Anton"
 

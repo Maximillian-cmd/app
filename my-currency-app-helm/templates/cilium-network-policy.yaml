@@ -1,0 +1,50 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "my-currency-app-helm.fullname" . }}
+  labels:
+    {{- include "my-currency-app-helm.labels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "my-currency-app-helm.selectorLabels" . | nindent 6 }}
+  ingress:
+    - fromEntities:
+        - cluster
+      toPorts:
+        - ports:
+            - port: {{ .Values.service.targetPort | quote }}
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            {{ range .Values.networkPolicy.dns.ports }}
+            - port: {{ . | quote }}
+              protocol: UDP
+            - port: {{ . | quote }}
+              protocol: TCP
+            {{- end }}
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            {{ range .Values.networkPolicy.external.ports }}
+            - port: {{ . | quote }}
+              protocol: TCP
+            {{- end }}
+    {{- if .Values.networkPolicy.redis.enabled }}
+    - toEntities:
+        - cluster
+      toPorts:
+        - ports:
+            {{ range .Values.networkPolicy.redis.ports }}
+            - port: {{ . | quote }}
+              protocol: TCP
+            {{- end }}
+    {{- end }}
+{{- end }}

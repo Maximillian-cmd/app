@@ -1,0 +1,62 @@
+{{- if .Values.monitoring.grafanaDashboard.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "my-currency-app-helm.fullname" . }}-dashboard
+  labels:
+    {{- include "my-currency-app-helm.labels" . | nindent 4 }}
+    {{- with .Values.monitoring.grafanaDashboard.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+data:
+  currency-app-dashboard.json: |
+    {
+      "uid": "currency-app",
+      "title": "Currency App",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "30s",
+      "panels": [
+        {
+          "type": "stat",
+          "title": "Requests / sec",
+          "gridPos": {"x": 0, "y": 0, "w": 8, "h": 4},
+          "targets": [
+            {"expr": "sum(rate(currency_http_requests_total[5m]))"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "p95 latency",
+          "gridPos": {"x": 8, "y": 0, "w": 8, "h": 4},
+          "targets": [
+            {"expr": "histogram_quantile(0.95, sum(rate(currency_http_request_duration_seconds_bucket[5m])) by (le))"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "5xx rate",
+          "gridPos": {"x": 16, "y": 0, "w": 8, "h": 4},
+          "targets": [
+            {"expr": "sum(rate(currency_http_requests_total{status=~\"5..\"}[5m]))"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "Redis cache events",
+          "gridPos": {"x": 0, "y": 4, "w": 12, "h": 6},
+          "targets": [
+            {"expr": "sum(rate(currency_cache_events_total[5m])) by (operation, result)"}
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "CBR upstream requests",
+          "gridPos": {"x": 12, "y": 4, "w": 12, "h": 6},
+          "targets": [
+            {"expr": "sum(rate(currency_cbr_requests_total[5m])) by (result)"}
+          ]
+        }
+      ]
+    }
+{{- end }}
