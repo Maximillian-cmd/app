@@ -337,6 +337,9 @@ zap-baseline-staging:
 release-tag:
   stage: release
   image: registry.gitlab.com/gitlab-org/cli:latest
+  tags:
+    - ci
+    - docker
   needs:
     - job: trivy-image
   variables:
