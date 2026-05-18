@@ -2,7 +2,7 @@ replicaCount: 2
 
 image:
   repository: abaddoncmd1/currency-app
-  tag: "1.1.0"
+  tag: "1.2.0"
   pullPolicy: IfNotPresent
 
 deployment:
@@ -21,8 +21,29 @@ service:
 config:
   # Redis опционален. Пока Redis не разворачивается этим чартом или внешней зависимостью,
   # оставляем redisUrl равным null, чтобы приложение не пыталось подключаться к несуществующему Redis.
+  redisMode: "standalone"
   redisUrl: null
+  # Используется, когда redis.enabled=true и включен Redis Sentinel.
+  redisSentinels: "redis:26379"
+  redisMasterName: "mymaster"
   redisCacheTTL: "3600"
+
+redis:
+  enabled: true
+  fullnameOverride: redis
+  architecture: replication
+  auth:
+    enabled: false
+  sentinel:
+    enabled: true
+    masterSet: mymaster
+  master:
+    persistence:
+      enabled: false
+  replica:
+    replicaCount: 2
+    persistence:
+      enabled: false
 
 ingress:
   enabled: true
@@ -40,8 +61,8 @@ pdb:
 
 affinity:
   enabled: true
-  # Do not use required anti-affinity by default on a two-worker cluster:
-  # replicaCount=2 + maxSurge=1 + maxUnavailable=0 can deadlock rollouts.
+  # Не используем required anti-affinity по умолчанию на кластере из двух рабочих узлов:
+  # replicaCount=2 + maxSurge=1 + maxUnavailable=0 может привести к взаимоблокировке (deadlock) при обновлении.
   requiredDuringScheduling: false
 
 topologySpreadConstraints:
@@ -60,15 +81,54 @@ resources:
 
 probes:
   startup:
-    path: /health
+    path: /ready
     failureThreshold: 12
     periodSeconds: 5
   readiness:
-    path: /health
+    path: /ready
     periodSeconds: 10
   liveness:
-    path: /health
+    path: /live
     periodSeconds: 20
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+monitoring:
+  serviceMonitor:
+    enabled: false
+    labels: {}
+    path: /metrics
+    interval: 30s
+    scrapeTimeout: 10s
+  prometheusRule:
+    enabled: false
+    labels: {}
+  grafanaDashboard:
+    enabled: false
+    labels:
+      grafana_dashboard: "1"
+
+networkPolicy:
+  enabled: true
+  dns:
+    ports:
+      - "53"
+  external:
+    ports:
+      # Приложение по умолчанию использует HTTP-эндпоинт CBR; оставим порт 80 до тех пор,
+      # пока CBR_DAILY_URL не будет переведён на HTTPS и проверен в целевом кластере.
+      - "80"
+      - "443"
+  redis:
+    enabled: true
+    ports:
+      - "6379"
+      - "26379"
 
 cilium:
   l2AnnouncementPolicy:

@@ -13,9 +13,16 @@ from main import app
 
 
 class FakeAppCache:
-    def __init__(self, *, enabled: bool = False, connected: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        enabled: bool = False,
+        connected: bool = False,
+        mode: str = "standalone",
+    ) -> None:
         self.is_enabled = enabled
         self.is_connected = connected
+        self.mode = mode
 
     async def close(self) -> None:
         return None

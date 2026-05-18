@@ -33,6 +33,7 @@ class FakeRedisClient:
 async def test_initialize_enables_cache_with_compose_redis_url(monkeypatch):
     fake_client = FakeRedisClient()
 
+    monkeypatch.setattr(redis_cache_module.settings, "REDIS_MODE", "standalone")
     monkeypatch.setattr(redis_cache_module.settings, "REDIS_URL", "redis://redis:6379")
     monkeypatch.setattr(
         redis_cache_module,
@@ -45,6 +46,38 @@ async def test_initialize_enables_cache_with_compose_redis_url(monkeypatch):
 
     assert cache.is_enabled is True
     assert cache.is_connected is True
+    assert cache.mode == "standalone"
+    assert fake_client.ping_called is True
+
+
+@pytest.mark.asyncio
+async def test_initialize_enables_cache_with_sentinel(monkeypatch):
+    fake_client = FakeRedisClient()
+
+    class FakeSentinel:
+        def __init__(self, sentinels, **kwargs):
+            self.sentinels = sentinels
+            self.kwargs = kwargs
+
+        def master_for(self, master_name):
+            assert master_name == "mymaster"
+            return fake_client
+
+    monkeypatch.setattr(redis_cache_module.settings, "REDIS_MODE", "sentinel")
+    monkeypatch.setattr(
+        redis_cache_module.settings,
+        "REDIS_SENTINELS",
+        "redis-node-0:26379,redis-node-1:26379",
+    )
+    monkeypatch.setattr(redis_cache_module.settings, "REDIS_MASTER_NAME", "mymaster")
+    monkeypatch.setattr(redis_cache_module, "Sentinel", FakeSentinel)
+
+    cache = RedisCache()
+    await cache.initialize()
+
+    assert cache.is_enabled is True
+    assert cache.is_connected is True
+    assert cache.mode == "sentinel"
     assert fake_client.ping_called is True
 
 

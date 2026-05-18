@@ -5,7 +5,20 @@ metadata:
   labels:
     {{- include "my-currency-app-helm.labels" . | nindent 4 }}
 data:
+  {{- if and .Values.redis.enabled .Values.redis.sentinel.enabled }}
+  REDIS_MODE: "sentinel"
+  REDIS_SENTINELS: {{ .Values.config.redisSentinels | quote }}
+  REDIS_MASTER_NAME: {{ .Values.redis.sentinel.masterSet | quote }}
+  {{- else }}
+  REDIS_MODE: {{ .Values.config.redisMode | quote }}
   {{- if .Values.config.redisUrl }}
   REDIS_URL: {{ .Values.config.redisUrl | quote }}
+  {{- end }}
+  {{- if .Values.config.redisSentinels }}
+  REDIS_SENTINELS: {{ .Values.config.redisSentinels | quote }}
+  {{- end }}
+  {{- if .Values.config.redisMasterName }}
+  REDIS_MASTER_NAME: {{ .Values.config.redisMasterName | quote }}
+  {{- end }}
   {{- end }}
   REDIS_CACHE_TTL: {{ .Values.config.redisCacheTTL | quote }}

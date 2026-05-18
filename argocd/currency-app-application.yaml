@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: currency-app
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: currency-app
+spec:
+  project: default
+  source:
+    repoURL: git@education-git.yadro.com:education/devops/2026/a.golikov/app.git
+    targetRevision: main
+    path: my-currency-app-helm
+    helm:
+      valueFiles:
+        - values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: currency
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
