@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "app"
-version = "0.1.0"
+version = "1.2.0"
 description = "Currency service"
 authors = ["a.golikov1 <golikov.2005@bk.ru>"]
 package-mode = false
@@ -24,7 +24,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
-ignore = ["B008", "B904"]
+ignore = ["B008", "B904", "E501"]
 
 [dependency-groups]
 dev = [

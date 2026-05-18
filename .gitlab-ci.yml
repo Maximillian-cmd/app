@@ -11,6 +11,7 @@ workflow:
 
 variables:
   IMAGE_REPO: "$DOCKERHUB_REPO"
+  COSIGN_EXPERIMENTAL: "false"
 
 stages:
   - mirror
@@ -74,6 +75,53 @@ hadolint:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH'
 
+helm-lint:
+  image:
+    name: alpine/helm:3.16.4
+    entrypoint: [""]
+  stage: lint
+  tags:
+    - ci
+    - docker
+  before_script: []
+  script:
+    # - helm repo add bitnami https://charts.bitnami.com/bitnami
+    # - helm dependency build my-currency-app-helm
+      - helm registry login registry-1.docker.io -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
+      - mkdir -p my-currency-app-helm/charts
+      - helm pull oci://registry-1.docker.io/bitnamicharts/redis --version 21.2.14 -d my-currency-app-helm/charts/
+      - helm lint my-currency-app-helm
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH'
+
+helm-template:
+  image:
+    name: alpine/helm:3.16.4
+    entrypoint: [""]
+  stage: lint
+  tags:
+    - ci
+    - docker
+  before_script: []
+  script:
+    - helm registry login registry-1.docker.io -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_TOKEN"
+    - mkdir -p my-currency-app-helm/charts
+    - helm pull oci://registry-1.docker.io/bitnamicharts/redis --version 21.2.14 -d my-currency-app-helm/charts/
+    # - helm repo add bitnami https://charts.bitnami.com/bitnami
+    # - helm dependency build my-currency-app-helm
+    - helm template currency-app my-currency-app-helm --namespace currency > rendered.yaml
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - rendered.yaml
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH'
+
 sast-bandit:
   extends: .python-poetry-job
   stage: lint
@@ -85,6 +133,23 @@ sast-bandit:
     expire_in: 1 week
     paths:
       - bandit-report.json
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH'
+
+kubeconform:
+  image: alpine:latest
+  stage: test
+  tags:
+    - ci
+    - docker
+  before_script:
+      # Устанавим kubeconform из GitHub релиза. НА докере работает через раз.
+    - apk add --no-cache curl
+    - curl -L https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz -C /usr/local/bin
+  script:
+    - kubeconform -strict -ignore-missing-schemas -summary rendered.yaml
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v.*/'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -108,8 +173,11 @@ build-image:
     - ruff
     - hadolint
     - sast-bandit
+    - helm-lint
+    - kubeconform
     - pytest
   script:
+    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
     - docker build -t "$IMAGE_REPO:$CI_COMMIT_SHA" .
     - docker save "$IMAGE_REPO:$CI_COMMIT_SHA" -o image.tar
   artifacts:
@@ -128,13 +196,36 @@ push-image:
     - job: build-image
       artifacts: true
   script:
+    - test -n "$IMAGE_REPO"
+    - test -n "$DOCKERHUB_USERNAME"
+    - test -n "$DOCKERHUB_TOKEN"
     - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
     - docker load -i image.tar
     - docker push "$IMAGE_REPO:$CI_COMMIT_SHA"
     - |
+      APP_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
+      if [ -z "$APP_VERSION" ]; then
+        echo "ERROR: Не удалось определить version из pyproject.toml"
+        exit 1
+      fi
+
+      docker tag "$IMAGE_REPO:$CI_COMMIT_SHA" "$IMAGE_REPO:$APP_VERSION"
+      docker push "$IMAGE_REPO:$APP_VERSION"
+
       if [ -n "$CI_COMMIT_TAG" ]; then
         docker tag "$IMAGE_REPO:$CI_COMMIT_SHA" "$IMAGE_REPO:$CI_COMMIT_TAG"
         docker push "$IMAGE_REPO:$CI_COMMIT_TAG"
+
+        VERSION_WITHOUT_V="${CI_COMMIT_TAG#v}"
+        if [ "$VERSION_WITHOUT_V" != "$CI_COMMIT_TAG" ]; then
+          docker tag "$IMAGE_REPO:$CI_COMMIT_SHA" "$IMAGE_REPO:$VERSION_WITHOUT_V"
+          docker push "$IMAGE_REPO:$VERSION_WITHOUT_V"
+        fi
+      fi
+
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ] || [ "$CI_COMMIT_BRANCH" = "master" ]; then
+        docker tag "$IMAGE_REPO:$CI_COMMIT_SHA" "$IMAGE_REPO:latest"
+        docker push "$IMAGE_REPO:latest"
       fi
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v.*/'
@@ -173,6 +264,51 @@ trivy-image:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v.*/'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "master"'
+
+
+cosign-sign-image:
+  image:
+    name: gcr.io/projectsigstore/cosign/cosign:v2.4.1
+    entrypoint: [""]
+  stage: security
+  tags:
+    - ci
+    - docker
+  needs:
+    - job: push-image
+  before_script: []
+  script:
+    - test -n "$COSIGN_PRIVATE_KEY"
+    - printf '%s' "$COSIGN_PRIVATE_KEY" > cosign.key
+    - cosign sign --yes --key cosign.key "$IMAGE_REPO:$CI_COMMIT_TAG"
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*/ && $COSIGN_PRIVATE_KEY'
+
+cosign-attest-sbom:
+  image:
+    name: gcr.io/projectsigstore/cosign/cosign:v2.4.1
+    entrypoint: [""]
+  stage: security
+  tags:
+    - ci
+    - docker
+  needs:
+    - job: push-image
+    - job: trivy-image
+      artifacts: true
+  before_script: []
+  script:
+    - test -n "$COSIGN_PRIVATE_KEY"
+    - test -f trivy-sbom.cdx.json
+    - printf '%s' "$COSIGN_PRIVATE_KEY" > cosign.key
+    - >
+      cosign attest --yes
+      --key cosign.key
+      --predicate trivy-sbom.cdx.json
+      --type cyclonedx
+      "$IMAGE_REPO:$CI_COMMIT_TAG"
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*/ && $COSIGN_PRIVATE_KEY'
 
 zap-baseline-staging:
   image: ghcr.io/zaproxy/zaproxy:stable

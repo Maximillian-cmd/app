@@ -1,0 +1,47 @@
+{{- if .Values.monitoring.prometheusRule.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "my-currency-app-helm.fullname" . }}
+  labels:
+    {{- include "my-currency-app-helm.labels" . | nindent 4 }}
+    {{- with .Values.monitoring.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: {{ include "my-currency-app-helm.fullname" . }}.availability
+      rules:
+        - alert: CurrencyAppTargetDown
+          expr: up{namespace="{{ .Release.Namespace }}",service="{{ include "my-currency-app-helm.fullname" . }}"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: Currency app target is down
+            description: Prometheus cannot scrape the currency app for more than 2 minutes.
+        - alert: CurrencyAppHigh5xxRate
+          expr: |
+            sum(rate(currency_http_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(currency_http_requests_total[5m])), 1)
+            > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Currency app has elevated 5xx rate
+            description: More than 5% of HTTP requests returned 5xx in the last 5 minutes.
+        - alert: CurrencyAppHighLatency
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum(rate(currency_http_request_duration_seconds_bucket[5m])) by (le)
+            ) > 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Currency app p95 latency is high
+            description: p95 HTTP latency is above 1 second for more than 5 minutes.
+{{- end }}
