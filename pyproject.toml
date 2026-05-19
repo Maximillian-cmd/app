@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "app"
-version = "1.2.1"
+version = "1.2.2"
 description = "Currency service"
 authors = ["a.golikov1 <golikov.2005@bk.ru>"]
 package-mode = false

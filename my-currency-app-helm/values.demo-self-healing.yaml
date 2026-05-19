@@ -1,0 +1,29 @@
+# Overlay for the live self-healing demo on a 2-worker cluster.
+# Apply together with values.yaml only for the demo run:
+#   helm upgrade --install currency-app my-currency-app-helm -n currency \
+#     -f my-currency-app-helm/values.yaml \
+#     -f my-currency-app-helm/values.demo-self-healing.yaml
+
+replicaCount: 2
+
+deployment:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # With required anti-affinity, maxSurge=0 avoids rollout deadlocks on exactly 2 workers.
+      maxUnavailable: 1
+      maxSurge: 0
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+affinity:
+  enabled: true
+  requiredDuringScheduling: true
+
+topologySpreadConstraints:
+  enabled: true
+  maxSkew: 1
+  topologyKey: kubernetes.io/hostname
+  whenUnsatisfiable: DoNotSchedule

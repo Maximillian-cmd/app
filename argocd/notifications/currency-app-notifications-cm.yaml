@@ -4,15 +4,15 @@ metadata:
   name: argocd-notifications-cm
   namespace: argocd
 data:
-  service.webhook.currency-gitlab: |
-    url: $currency_gitlab_webhook_url
+  service.webhook.currency-webhook: |
+    url: $currency_webhook_url
     headers:
       - name: Content-Type
         value: application/json
 
   template.currency-app-sync-succeeded: |
     webhook:
-      currency-gitlab:
+      currency-webhook:
         method: POST
         body: |
           {
@@ -21,7 +21,7 @@ data:
 
   template.currency-app-sync-failed: |
     webhook:
-      currency-gitlab:
+      currency-webhook:
         method: POST
         body: |
           {
@@ -30,7 +30,7 @@ data:
 
   template.currency-app-health-degraded: |
     webhook:
-      currency-gitlab:
+      currency-webhook:
         method: POST
         body: |
           {

@@ -41,7 +41,7 @@ spec:
                     app: currency-app
       containers:
         - name: currency-app
-          image: abaddoncmd1/currency-app:1.1
+          image: abaddoncmd1/currency-app:1.2.2
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -58,13 +58,13 @@ spec:
             timeoutSeconds: 3
           readinessProbe:
             httpGet:
-              path: /health
+              path: /ready
               port: http
             periodSeconds: 10
             timeoutSeconds: 3
           livenessProbe:
             httpGet:
-              path: /health
+              path: /live
               port: http
             periodSeconds: 20
             timeoutSeconds: 3
