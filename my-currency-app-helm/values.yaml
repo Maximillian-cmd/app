@@ -85,10 +85,10 @@ probes:
     failureThreshold: 12
     periodSeconds: 5
   readiness:
-    path: /health
+    path: /ready
     periodSeconds: 10
   liveness:
-    path: /health
+    path: /live
     periodSeconds: 20
 
 autoscaling:

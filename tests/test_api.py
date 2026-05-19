@@ -138,6 +138,19 @@ def test_readiness_endpoint_is_ready_without_required_redis(client):
     assert response.json()["status"] == "ready"
 
 
+def test_readiness_endpoint_rejects_required_unavailable_redis(client, monkeypatch):
+    monkeypatch.setattr(settings, "REDIS_URL", "redis://redis:6379")
+    app.state.cache = FakeAppCache(enabled=False, connected=False, mode="disabled")
+
+    response = client.get("/ready")
+
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert detail["status"] == "not_ready"
+    assert detail["cache"]["required"] is True
+    assert detail["cache"]["connected"] is False
+
+
 def test_metrics_endpoint_emits_prometheus_text(client):
     client.get("/info")
 
