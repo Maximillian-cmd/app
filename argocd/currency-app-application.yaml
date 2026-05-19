@@ -3,6 +3,10 @@ kind: Application
 metadata:
   name: currency-app
   namespace: argocd
+  annotations:
+    notifications.argoproj.io/subscribe.on-currency-app-sync-succeeded.currency-webhook: ""
+    notifications.argoproj.io/subscribe.on-currency-app-sync-failed.currency-webhook: ""
+    notifications.argoproj.io/subscribe.on-currency-app-health-degraded.currency-webhook: ""
   labels:
     app.kubernetes.io/name: currency-app
 spec:
