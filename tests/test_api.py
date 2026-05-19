@@ -54,7 +54,7 @@ def test_health_returns_cache_state_for_compose_redis(client, monkeypatch):
     assert response.json() == {
         "status": "ok",
         "service": "currency",
-        "version": "1.2.0",
+        "version": "1.2.1",
         "cache": {
             "mode": "standalone",
             "configured": True,
