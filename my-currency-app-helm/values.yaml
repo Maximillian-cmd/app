@@ -2,7 +2,7 @@ replicaCount: 2
 
 image:
   repository: abaddoncmd1/currency-app
-  tag: "1.2.1"
+  tag: "1.2.2"
   pullPolicy: IfNotPresent
 
 deployment:
