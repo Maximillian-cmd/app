@@ -131,7 +131,10 @@
           ]
         },
         "redisMasterName": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "redisCacheTTL": {
           "oneOf": [

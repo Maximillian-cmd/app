@@ -2,7 +2,7 @@ replicaCount: 2
 
 image:
   repository: abaddoncmd1/currency-app
-  tag: "1.2.0"
+  tag: "1.2.1"
   pullPolicy: IfNotPresent
 
 deployment:
@@ -21,15 +21,15 @@ service:
 config:
   # Redis опционален. Пока Redis не разворачивается этим чартом или внешней зависимостью,
   # оставляем redisUrl равным null, чтобы приложение не пыталось подключаться к несуществующему Redis.
-  redisMode: "standalone"
+  redisMode: "disabled"
   redisUrl: null
   # Используется, когда redis.enabled=true и включен Redis Sentinel.
-  redisSentinels: "redis:26379"
-  redisMasterName: "mymaster"
+  redisSentinels: null
+  redisMasterName: null
   redisCacheTTL: "3600"
 
 redis:
-  enabled: true
+  enabled: false
   fullnameOverride: redis
   architecture: replication
   auth:
@@ -81,14 +81,14 @@ resources:
 
 probes:
   startup:
-    path: /ready
+    path: /health
     failureThreshold: 12
     periodSeconds: 5
   readiness:
-    path: /ready
+    path: /health
     periodSeconds: 10
   liveness:
-    path: /live
+    path: /health
     periodSeconds: 20
 
 autoscaling:
@@ -125,7 +125,7 @@ networkPolicy:
       - "80"
       - "443"
   redis:
-    enabled: true
+    enabled: false
     ports:
       - "6379"
       - "26379"
